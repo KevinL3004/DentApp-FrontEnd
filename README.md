@@ -25,7 +25,7 @@ npm run build        # producción -> dist/dentapp-web/browser
 ## Configuración de la API (en tiempo de ejecución)
 El mismo build sirve para cualquier entorno: la URL de la API se lee al arrancar de `config.json` (en `public/config.json`, publicado junto al build). No contiene secretos.
 ```json
-{ "apiUrl": "http://localhost:3001/api/v1" }
+{ "apiUrl": "http://localhost:3000/api/v1" }
 ```
 Para cambiarla edita `config.json` en el servidor estático sin recompilar. Regla fail-secure: si `apiUrl` no es `https` y la página no se sirve desde `localhost`/`127.0.0.1`, la app **no la usa** y muestra un error de configuración. En producción usa siempre `https`.
 

@@ -1,0 +1,47 @@
+# DentApp — Web
+
+Contexto compartido entre Claude en VS Code y el proyecto DentApp en claude.ai. Kevin escribe en español: responde, comenta el código, escribe textos de interfaz y commits en español.
+
+## Producto
+- Sistema para consultorios dentales (asistentes, doctores y, más adelante, pacientes): agenda, pacientes, historia clínica, plan de tratamiento y presupuestos, consentimientos, laboratorios, archivos, pagos, mensajería por WhatsApp y reportes.
+- La web se centra en laboratorios, archivos y administración; la agenda es la prioridad de la app móvil. Todo debe ser responsivo (mínimo 360 px).
+- Clínica en Totonicapán, Guatemala: moneda quetzal (Q), DPI, número de colegiado, zona `America/Guatemala`.
+- Proyecto desde cero, independiente de SIPAE y Ventas Intelecto (no copiar código ni convenciones de ellos).
+- Prototipo visual aprobado por el cliente el 2026-11-26. **Solo se programa lo que tiene requisitos aprobados**; si algo no está definido, pregunta antes de inventarlo.
+
+## Repositorios
+- `DentApp-FrontEnd` (este): web en Angular.
+- `DentApp-BackEnd`: API REST NestJS 11 + Prisma 7 + PostgreSQL 16, prefijo `/api/v1`.
+- `DentApp-Mobil` (aparte): Flutter 3.22.3 / Dart 3.4.4 + ObjectBox. Versión fija: no usar APIs ni paquetes que exijan Dart 3.5+.
+- Portal de pacientes (web + móvil): fase posterior.
+
+## Stack
+Angular 22.3 standalone con signals (sin SSR), Angular Material 22.3 (tema M3), TypeScript, SCSS, Vitest + jsdom, ESLint (angular-eslint). Node 22 (`.nvmrc`), npm 10. La web pasó de Flutter Web a Angular el 2026-12-01; el móvil sigue en Flutter.
+
+## Comandos
+```bash
+npm ci
+npm start                          # http://localhost:8080 (único origen que permite el CORS del backend)
+npm run lint -- --max-warnings=0   # igual que CI
+npm run test:ci                    # pruebas sin watch
+npm run build                      # dist/dentapp-web/browser
+```
+CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y `npm audit --omit=dev --audit-level=high`. Deja todo eso en verde antes de abrir un PR.
+
+## Estructura
+- `src/app/core/`: configuración en tiempo de ejecución (`public/config.json` → `apiUrl`, validación fail-secure: fuera de localhost solo `https`) y servicio de health.
+- `src/app/shared/`: componentes reutilizables (`dentapp-state` para carga/error/vacío/éxito, iconos SVG).
+- `src/app/features/<pantalla>/`: una carpeta por pantalla (hoy solo `inicio`).
+- `public/`: `config.json`, fuentes Roboto locales, favicon.
+- `docs/design/design-system.md`: sistema de diseño (tokens, layout, estados, accesibilidad). Síguelo en toda pantalla nueva.
+
+## Reglas
+- **KISS**: la solución más simple que cumpla el requisito; reutiliza Angular Material antes de crear componentes propios.
+- **OWASP Top 10** e ISO 27001/27799 aplicables (son datos de salud): sin secretos en el código ni en `config.json`, sin datos de pacientes en consola ni en mensajes de error, sin `innerHTML` con datos sin sanear.
+- **Estilo minimalista, paleta dental**: primario `#0B7480`, tinta `#10303A`, fondo `#F4F8F8`, alerta `#B4530A`. Usa los tokens `var(--dentapp-*)`; no colores sueltos.
+- **100 % offline en ejecución**: nada de CDN ni Google Fonts; fuentes e iconos van empaquetados.
+- Accesibilidad WCAG 2.2 AA: etiquetas visibles, foco visible, estado nunca indicado solo por color.
+- Mantén el override `sass-embedded` 1.97.0: la Mac de desarrollo usa macOS 12 (ver README para la condición de retiro).
+
+## Mantener el contexto
+Cuando se tome una decisión de producto o arquitectura (nueva pantalla o módulo, cambio de stack, regla de negocio, versión fijada), actualiza este `CLAUDE.md` en el mismo commit que la implementa. Si la decisión afecta al backend o al móvil, actualiza también el `CLAUDE.md` de ese repo. Mantenlo corto: lo que se deduce del código no va aquí.
