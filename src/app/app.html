@@ -1,9 +1,37 @@
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
-<header>
-  <mat-toolbar class="toolbar">
-    <a class="brand" routerLink="/" aria-label="DentApp, ir al inicio">Dent<span>App</span></a>
-  </mat-toolbar>
-</header>
-<main id="contenido" tabindex="-1">
+@if (mostrarMenu()) {
+  <header>
+    <mat-toolbar class="toolbar">
+      <a class="brand" routerLink="/" aria-label="DentApp, ir al inicio">Dent<span>App</span></a>
+      @if (ancho()) {
+        <nav class="nav" aria-label="Principal">
+          @for (e of enlaces(); track e.ruta) {
+            <a class="nav__enlace" [routerLink]="e.ruta" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: e.exacto }" ariaCurrentWhenActive="page">{{ e.texto }}</a>
+          }
+        </nav>
+      }
+      <span class="espacio"></span>
+      @if (!ancho()) {
+        <button mat-icon-button type="button" aria-label="Menú de navegación" [matMenuTriggerFor]="menuNav"><dentapp-icon name="menu" /></button>
+      }
+      @if (ancho()) {
+        <button mat-button type="button" class="cuenta" [matMenuTriggerFor]="menuUsuario"><dentapp-icon name="account_circle" /> {{ auth.usuario()?.nombre }}</button>
+      } @else {
+        <button mat-icon-button type="button" [attr.aria-label]="'Menú de ' + auth.usuario()?.nombre" [matMenuTriggerFor]="menuUsuario"><dentapp-icon name="account_circle" /></button>
+      }
+    </mat-toolbar>
+    <mat-menu #menuNav="matMenu">
+      @for (e of enlaces(); track e.ruta) { <a mat-menu-item [routerLink]="e.ruta">{{ e.texto }}</a> }
+    </mat-menu>
+    <mat-menu #menuUsuario="matMenu">
+      <a mat-menu-item routerLink="/cuenta/datos">Mi cuenta</a>
+      <button mat-menu-item type="button" (click)="cerrarSesion()"><dentapp-icon name="logout" /> Cerrar sesión</button>
+    </mat-menu>
+  </header>
+}
+<main id="contenido" tabindex="-1" [class.main--acceso]="!mostrarMenu()">
+  @if (auth.cargando()) {
+    <dentapp-state kind="loading" message="Cargando…" />
+  }
   <router-outlet />
 </main>
