@@ -1,0 +1,27 @@
+<section class="welcome">
+  <h1>Bienvenido a DentApp</h1>
+  <p class="subtitle">
+    Sistema para consultorios dentales. Laboratorios, archivos y administración estarán disponibles aquí.
+  </p>
+</section>
+
+<mat-card appearance="outlined" class="service-card" aria-labelledby="servicio-titulo">
+  <mat-card-header>
+    <h2 id="servicio-titulo" class="service-title">Estado del servicio</h2>
+  </mat-card-header>
+  <mat-card-content>
+    <dentapp-state [kind]="view().kind" [title]="view().title" [message]="view().message">
+      @if (status() !== 'config-error') {
+        <button
+          type="button"
+          [matButton]="status() === 'error' ? 'filled' : 'text'"
+          [disabled]="status() === 'loading'"
+          disabledInteractive
+          (click)="retry()"
+        >
+          {{ status() === 'error' ? 'Reintentar' : 'Comprobar de nuevo' }}
+        </button>
+      }
+    </dentapp-state>
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,24 @@
+<ng-template #content>
+  @if (kind() === 'loading') {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando" />
+  }
+  <div class="state__row">
+    @switch (kind()) {
+      @case ('error') { <dentapp-icon name="error" /> }
+      @case ('success') { <dentapp-icon name="check_circle" /> }
+    }
+    <div class="state__text">
+      @if (title()) { <p class="state__title">{{ title() }}</p> }
+      @if (message()) { <p class="state__message">{{ message() }}</p> }
+    </div>
+  </div>
+</ng-template>
+
+@if (kind() === 'error') {
+  <div role="alert"><ng-container [ngTemplateOutlet]="content" /></div>
+} @else {
+  <div role="status" [attr.aria-busy]="kind() === 'loading' ? 'true' : null">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+}
+<div class="state__actions"><ng-content /></div>

@@ -1,0 +1,47 @@
+@use '@angular/material' as mat;
+@use './styles_theme-colors' as dentapp;
+
+/* Tipografía local (offline): public/fonts/roboto/roboto.css, enlazada desde index.html con ruta relativa. */
+
+:root {
+  --dentapp-primary: #0b7480; --dentapp-on-primary: #ffffff; --dentapp-primary-container: #e3f2f3;
+  --dentapp-ink: #10303a; --dentapp-ink-muted: #48606a; --dentapp-bg: #f4f8f8; --dentapp-surface: #ffffff;
+  --dentapp-border: #6b8189; --dentapp-divider: #d5e0e2;
+  --dentapp-error: #a3262a; --dentapp-error-bg: #fdecec; --dentapp-warning: #b4530a; --dentapp-warning-bg: #fff6ee;
+  --dentapp-success: #1e6b3c; --dentapp-success-bg: #e7f4ec;
+  --dentapp-radius-sm: 8px; --dentapp-radius-md: 12px; --dentapp-radius-lg: 16px;
+  --dentapp-space-1: 4px; --dentapp-space-2: 8px; --dentapp-space-3: 12px; --dentapp-space-4: 16px;
+  --dentapp-space-6: 24px; --dentapp-space-8: 32px;
+  --dentapp-content-max: 1120px; --dentapp-focus: #0b7480;
+}
+
+html {
+  height: 100%;
+  color-scheme: light;
+  @include mat.theme((
+    color: (primary: dentapp.$primary-palette, tertiary: dentapp.$tertiary-palette, theme-type: light),
+    typography: (plain-family: 'Roboto, system-ui, sans-serif', brand-family: 'Roboto, system-ui, sans-serif',
+      bold-weight: 700, medium-weight: 500, regular-weight: 400),
+    density: -1,
+  ));
+  // Botones principales de Material acordes a la identidad (radio 12 px).
+  --mat-button-filled-container-shape: var(--dentapp-radius-md);
+  --mat-button-text-container-shape: var(--dentapp-radius-md);
+  --mat-card-outlined-container-shape: var(--dentapp-radius-md);
+  --mat-card-outlined-outline-color: var(--dentapp-divider);
+}
+
+body {
+  margin: 0; height: 100%;
+  background: var(--dentapp-bg); color: var(--dentapp-ink);
+  font: 400 1rem/1.5rem Roboto, system-ui, sans-serif;
+}
+
+:focus-visible { outline: 3px solid var(--dentapp-focus); outline-offset: 2px; }
+// Los botones de Material anulan el outline global (estilos MDC): se refuerza con mayor especificidad.
+// El offset de 2 px deja un hueco entre el anillo y el botón relleno (mismo color primario), así se distingue.
+.mat-mdc-button-base.mat-mdc-button-base:focus-visible { outline: 3px solid var(--dentapp-focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

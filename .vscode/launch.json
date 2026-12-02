@@ -2,11 +2,11 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "DentApp web (dev)",
+      "name": "ng serve (8080, puerto permitido por CORS del backend)",
+      "type": "chrome",
       "request": "launch",
-      "type": "dart",
-      "program": "lib/main.dart",
-      "args": ["-d", "chrome", "--web-port", "8080", "--dart-define=API_URL=http://localhost:3000/api/v1"]
+      "preLaunchTask": "npm: start",
+      "url": "http://localhost:8080/"
     }
   ]
 }

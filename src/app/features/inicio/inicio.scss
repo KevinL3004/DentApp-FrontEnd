@@ -1,0 +1,8 @@
+:host { display: block; max-inline-size: 720px; margin-inline: auto; }
+.welcome { margin-block-end: var(--dentapp-space-6); }
+h1 { margin: 0 0 var(--dentapp-space-2); font-size: 1.75rem; line-height: 2.25rem; font-weight: 500; }
+.subtitle { margin: 0; color: var(--dentapp-ink-muted); }
+.service-title { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
+mat-card-header { padding-block-end: var(--dentapp-space-3); }
+button { min-block-size: 44px; }
+@media (max-width: 767px) { button { min-block-size: 48px; } }

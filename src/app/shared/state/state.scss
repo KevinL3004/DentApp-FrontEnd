@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  border-radius: var(--dentapp-radius-md);
+}
+:host(.state--error) {
+  padding: var(--dentapp-space-4);
+  background: var(--dentapp-error-bg);
+  border: 1px solid var(--dentapp-error);
+  color: var(--dentapp-ink);
+}
+:host(.state--error) dentapp-icon { color: var(--dentapp-error); }
+:host(.state--success) dentapp-icon { color: var(--dentapp-success); }
+mat-progress-bar { margin-block-end: var(--dentapp-space-3); }
+.state__row { display: flex; gap: var(--dentapp-space-3); align-items: flex-start; }
+.state__text { min-inline-size: 0; }
+.state__title { margin: 0; font-weight: 500; }
+.state__message { margin: 0; overflow-wrap: anywhere; }
+.state__actions:empty { display: none; }
+.state__actions { margin-block-start: var(--dentapp-space-3); }
