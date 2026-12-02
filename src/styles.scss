@@ -45,3 +45,58 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Utilidades compartidas de pantallas (acceso, formularios, tablas) ---------- */
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+h1.titulo { margin: 0 0 var(--dentapp-space-2); font-size: 1.75rem; line-height: 2.25rem; font-weight: 500; outline: none; }
+h2.subtitulo { margin: 0 0 var(--dentapp-space-2); font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
+.texto-suave { color: var(--dentapp-ink-muted); margin: 0 0 var(--dentapp-space-4); }
+.pila { display: flex; flex-direction: column; gap: var(--dentapp-space-4); }
+.fila-acciones { display: flex; flex-wrap: wrap; gap: var(--dentapp-space-3); align-items: center; }
+.fila-acciones--fin { justify-content: flex-end; }
+.btn-ancho { inline-size: 100%; }
+button[mat-flat-button], button[mat-stroked-button], a[mat-flat-button], a[mat-stroked-button] { min-block-size: 44px; }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+.acceso { display: flex; flex-direction: column; align-items: center; gap: var(--dentapp-space-6); box-sizing: border-box; }
+.acceso__marca { font-size: 1.75rem; font-weight: 700; color: var(--dentapp-ink); letter-spacing: 0.01em; margin: 0; }
+.acceso__marca span { font-weight: 400; color: var(--dentapp-primary); }
+.acceso__tarjeta { inline-size: 100%; max-inline-size: 440px; box-sizing: border-box; padding: var(--dentapp-space-6) var(--dentapp-space-4); }
+.acceso__tarjeta--ancha { max-inline-size: 720px; }
+@media (min-width: 768px) { .acceso__tarjeta { padding: var(--dentapp-space-6); } }
+
+.pagina { max-inline-size: 960px; }
+.pagina--estrecha { max-inline-size: 560px; }
+
+/* Tablas que pasan a tarjetas en pantallas angostas */
+table.tabla { inline-size: 100%; border-collapse: collapse; }
+table.tabla caption { text-align: start; }
+table.tabla th { text-align: start; font-weight: 500; color: var(--dentapp-ink-muted); font-size: 0.875rem; padding: var(--dentapp-space-2) var(--dentapp-space-3); border-block-end: 1px solid var(--dentapp-divider); }
+table.tabla td { padding: var(--dentapp-space-3); border-block-end: 1px solid var(--dentapp-divider); vertical-align: top; }
+@media (max-width: 767px) {
+  table.tabla, table.tabla tbody, table.tabla tr, table.tabla td { display: block; }
+  table.tabla thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.tabla tr { background: var(--dentapp-surface); border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); margin-block-end: var(--dentapp-space-3); padding: var(--dentapp-space-2) 0; }
+  table.tabla td { border: 0; padding: var(--dentapp-space-1) var(--dentapp-space-4); }
+  table.tabla td[data-etiqueta]::before { content: attr(data-etiqueta) ': '; color: var(--dentapp-ink-muted); font-size: 0.875rem; }
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--dentapp-space-1) var(--dentapp-space-2); }
+.chip { display: inline-flex; align-items: center; gap: var(--dentapp-space-1); padding: 2px var(--dentapp-space-2); border-radius: var(--dentapp-radius-sm);
+  font-size: 0.875rem; line-height: 1.25rem; border: 1px solid var(--dentapp-divider); background: var(--dentapp-surface); color: var(--dentapp-ink); }
+.chip dentapp-icon { inline-size: 1rem; block-size: 1rem; }
+.chip--ok { background: var(--dentapp-success-bg); border-color: var(--dentapp-success); }
+.chip--ok dentapp-icon { color: var(--dentapp-success); }
+.chip--alerta { background: var(--dentapp-warning-bg); border-color: var(--dentapp-warning); }
+.chip--alerta dentapp-icon { color: var(--dentapp-warning); }
+
+.solo-impresion { display: none; }
+@media print {
+  .no-imprimir { display: none !important; }
+  .solo-impresion { display: block; color: #000; }
+}
+
+/* Iconos propios dentro de botones y chips: alineados con el texto */
+.mdc-button dentapp-icon, .mdc-button--outlined dentapp-icon { margin-inline-end: var(--dentapp-space-2); inline-size: 1.25rem; block-size: 1.25rem; }
+.chip { margin-inline-start: var(--dentapp-space-1); }
+.chips .chip { margin-inline-start: 0; }
