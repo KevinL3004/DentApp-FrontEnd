@@ -8,7 +8,7 @@ import { UsuariosLista } from './usuarios-lista';
 
 const u = (id: string, nombre: string, extra: Partial<UsuarioDto> = {}): UsuarioDto => ({
   id, nombre, correo: `${id}@x.co`, rol: 'ASISTENTE', colegiado: null, mfaActivo: true, activo: true, bloqueado: false,
-  debeCambiarPassword: false, creadoEn: '2026-12-01T00:00:00Z', version: 1, ...extra,
+  bloqueadoHasta: null, passwordTemporalExpiraEn: null, debeCambiarPassword: false, creadoEn: '2026-12-01T00:00:00Z', version: 1, ...extra,
 });
 
 describe('UsuariosLista', () => {
@@ -76,5 +76,28 @@ describe('UsuariosLista', () => {
     yo.set({ id: 'yo', rol: 'ASISTENTE_ENCARGADA' });
     const f = await crear([u('a', 'Ana')]);
     expect((f.componentInstance as unknown as { esDoctor: () => boolean }).esDoctor()).toBe(false);
+  });
+
+  it('descarta respuestas obsoletas: la petición más nueva manda aunque llegue antes', async () => {
+    let resolverVieja!: (v: unknown) => void;
+    servicio.listar.mockImplementationOnce(() => new Promise((r) => (resolverVieja = r)));
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: { usuario: yo } }, { provide: UsuariosService, useValue: servicio }] });
+    const f = TestBed.createComponent(UsuariosLista);
+    document.body.appendChild(f.nativeElement);
+    f.detectChanges();
+    servicio.listar.mockResolvedValueOnce({ items: [u('nuevo', 'Nueva')], total: 1 });
+    await (f.componentInstance as unknown as { cargar: () => Promise<void> }).cargar();
+    resolverVieja({ items: [u('viejo', 'Vieja')], total: 1 });
+    await f.whenStable();
+    f.detectChanges();
+    expect(el(f).textContent).toContain('Nueva');
+    expect(el(f).textContent).not.toContain('Vieja');
+  });
+
+  it('la encargada no ve acciones sobre un doctor, pero sí sobre asistentes y sobre sí misma', async () => {
+    yo.set({ id: 'yo', rol: 'ASISTENTE_ENCARGADA' });
+    const f = await crear([u('d', 'Doc', { rol: 'DOCTOR' }), u('a', 'Asis'), u('yo', 'Yo', { rol: 'ASISTENTE_ENCARGADA' })]);
+    const botones = Array.from(el(f).querySelectorAll('tbody tr')).map((tr) => tr.querySelector('button[aria-label^="Acciones de"]') !== null);
+    expect(botones).toEqual([false, true, true]);
   });
 });

@@ -9,10 +9,9 @@ export interface UsuarioDto {
   mfaActivo: boolean;
   activo: boolean;
   bloqueado: boolean;
-  /** Pueden faltar si el backend aún no los envía: la UI usa el texto alternativo. */
-  bloqueadoHasta?: string | null;
+  bloqueadoHasta: string | null;
   debeCambiarPassword: boolean;
-  passwordTemporalExpiraEn?: string | null;
+  passwordTemporalExpiraEn: string | null;
   creadoEn: string;
   version: number;
 }
@@ -24,7 +23,7 @@ export interface ListaUsuarios {
 
 export interface PasswordTemporal {
   passwordTemporal: string;
-  passwordTemporalExpiraEn?: string | null;
+  passwordTemporalExpiraEn: string;
 }
 
 export interface NuevoUsuario {

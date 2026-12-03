@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { MfaVerificar } from './mfa-verificar';
 
 describe('MfaVerificar', () => {
-  const auth = { verificarMfa: vi.fn(), reiniciarLogin: vi.fn(), consumirAviso: vi.fn(), destinoPostLogin: vi.fn(() => '/') };
+  const auth = { verificarMfa: vi.fn(), reiniciarLogin: vi.fn(), volverAlLogin: vi.fn(), destinoPostLogin: vi.fn(() => '/') };
   let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
   function crear() {
@@ -62,6 +62,26 @@ describe('MfaVerificar', () => {
     await enviar(f, '123456');
     expect(el(f).querySelector('[role="alert"]')?.textContent).toContain('El código no es correcto. Prueba con el que muestra tu app ahora.');
     expect(auth.reiniciarLogin).not.toHaveBeenCalled();
+    // H1: no se duplica con el error de "6 dígitos"
+    expect(el(f).textContent).not.toContain('Escribe los 6 dígitos');
+  });
+
+  it('H2: al cambiar entre código y código de recuperación el foco va al campo', async () => {
+    const f = crear();
+    (Array.from(el(f).querySelectorAll('button')).find((b) => b.textContent?.includes('código de recuperación')) as HTMLButtonElement).click();
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(el(f).querySelector('input'));
+  });
+
+  it('recuperación incorrecta tampoco duplica el error de longitud', async () => {
+    auth.verificarMfa.mockRejectedValue(new HttpErrorResponse({ status: 401, error: { codigo: 'CODIGO_INVALIDO' } }));
+    const f = crear();
+    (Array.from(el(f).querySelectorAll('button')).find((b) => b.textContent?.includes('código de recuperación')) as HTMLButtonElement).click();
+    f.detectChanges();
+    await enviar(f, '7K2M-9QXD-4PTR-8VWB');
+    expect(el(f).textContent).toContain('Ese código de recuperación no es válido o ya se usó.');
+    expect(el(f).textContent).not.toContain('Escribe el código de recuperación completo.');
   });
 
   it('otro 401 (mfaToken vencido) vuelve al login con aviso; el bloqueo usa su propio texto', async () => {

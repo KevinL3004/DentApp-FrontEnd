@@ -1,15 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Login, TEXTO_CREDENCIALES } from './login';
 
 describe('Login', () => {
-  const auth = { login: vi.fn(), consumirAviso: vi.fn(), correoRecordado: '' };
+  const aviso = signal<string | null>(null);
+  const auth = { login: vi.fn(), consumirAviso: vi.fn(() => aviso.set(null)), correoRecordado: '', aviso, salidaPendiente: signal(false), reintentarCierre: vi.fn() };
   let navigate: ReturnType<typeof vi.spyOn>;
 
-  function crear(aviso: string | null = null) {
-    auth.consumirAviso.mockReturnValue(aviso);
+  function crear(textoAviso: string | null = null) {
+    aviso.set(textoAviso);
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth }] });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const f = TestBed.createComponent(Login);
@@ -90,6 +92,13 @@ describe('Login', () => {
     auth.login.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await escribir(f, 'ana@clinica.com', 'x');
     expect(el(f).querySelector('[role="alert"]')?.textContent).toContain('No hay conexión con el servidor');
+  });
+
+  it('tras un error no aparece además "Escribe tu contraseña" (el formulario se reinicia sin estado de enviado)', async () => {
+    auth.login.mockRejectedValue(new HttpErrorResponse({ status: 401, error: { codigo: 'CREDENCIALES_INVALIDAS' } }));
+    const f = crear();
+    await escribir(f, 'ana@clinica.com', 'mala');
+    expect(el(f).textContent).not.toContain('Escribe tu contraseña.');
   });
 
   it('muestra el aviso informativo pendiente (p. ej. "Cerraste sesión.")', () => {

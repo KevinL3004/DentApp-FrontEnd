@@ -3,7 +3,7 @@ import { chipsDe } from './usuario-estado';
 
 const base: UsuarioDto = {
   id: '1', nombre: 'Ana', correo: 'a@b.co', rol: 'ASISTENTE', colegiado: null, mfaActivo: true, activo: true,
-  bloqueado: false, debeCambiarPassword: false, creadoEn: '2026-12-01T00:00:00Z', version: 1,
+  bloqueado: false, bloqueadoHasta: null, debeCambiarPassword: false, passwordTemporalExpiraEn: null, creadoEn: '2026-12-01T00:00:00Z', version: 1,
 };
 const textos = (u: UsuarioDto, ahora?: Date) => chipsDe(u, ahora).map((c) => c.texto);
 

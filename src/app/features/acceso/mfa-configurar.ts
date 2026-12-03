@@ -23,7 +23,7 @@ import { manejarErrorMfa } from './errores-mfa';
     li mat-card { padding: var(--dentapp-space-4); }
     .paso { margin: 0 0 var(--dentapp-space-2); font-size: 1.125rem; font-weight: 500; }
     .clave { font-size: 1.125rem; letter-spacing: 0.08em; overflow-wrap: anywhere; margin: 0; }
-    .qr { display: block; inline-size: 176px; block-size: 176px; background: #fff; padding: 8px; border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); box-sizing: border-box; }
+    .qr { display: block; inline-size: 176px; block-size: 176px; background: var(--dentapp-surface); padding: 8px; border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); box-sizing: border-box; }
     .opciones { display: grid; gap: var(--dentapp-space-4); }
     @media (min-width: 768px) { .opciones { grid-template-columns: 192px 1fr; } .qr { inline-size: 192px; block-size: 192px; } }
   `,
@@ -35,6 +35,7 @@ import { manejarErrorMfa } from './errores-mfa';
         <p class="texto-suave">
           Es un segundo candado para proteger los datos de tus pacientes. Cada vez que entres, además de tu contraseña,
           escribirás un código de 6 dígitos que cambia cada 30 segundos.
+          Antes de seguir, ten a la mano tu teléfono con una app autenticadora instalada.
         </p>
 
         @if (estado() === 'cargando') {
@@ -80,6 +81,8 @@ import { manejarErrorMfa } from './errores-mfa';
                     etiqueta="Código de 6 dígitos"
                     autocomplete="one-time-code"
                     inputmode="numeric"
+                    patron="[0-9]*"
+                    [maxlength]="6"
                     [mono]="true"
                     ayuda="Si sigue fallando, revisa que la fecha y hora de tu teléfono estén en automático."
                     [control]="form.controls.codigo"

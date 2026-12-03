@@ -27,6 +27,7 @@ let siguiente = 0;
         [attr.autocomplete]="autocomplete()"
         [attr.inputmode]="inputmode()"
         [attr.maxlength]="maxlength()"
+        [attr.pattern]="patron()"
         [attr.autocapitalize]="autocapitalize()"
         [attr.data-autofoco]="autofoco() ? '' : null"
         [class.mono]="mono()"
@@ -65,6 +66,7 @@ export class Campo {
   readonly inputmode = input<string | null>(null);
   readonly maxlength = input<number | null>(null);
   readonly autocapitalize = input<string | null>(null);
+  readonly patron = input<string | null>(null);
   readonly ayuda = input<string | null>(null);
   readonly errores = input<Record<string, string>>({});
   readonly autofoco = input(false);

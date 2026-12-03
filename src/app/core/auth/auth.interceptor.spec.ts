@@ -43,6 +43,8 @@ describe('authInterceptor', () => {
     expect(http.expectOne(`${API}/usuarios/me`).request.headers.get('Authorization')).toBe('Bearer AT1');
     client.get('config.json').subscribe();
     expect(http.expectOne('config.json').request.headers.has('Authorization')).toBe(false);
+    client.get(`${API}-falso/x`).subscribe();
+    expect(http.expectOne(`${API}-falso/x`).request.headers.has('Authorization')).toBe(false);
     client.get('https://otro.example/x').subscribe();
     expect(http.expectOne('https://otro.example/x').request.headers.has('Authorization')).toBe(false);
   });
@@ -83,6 +85,18 @@ describe('authInterceptor', () => {
     http.expectOne(`${API}/usuarios`).flush({ codigo: 'SESION_INVALIDA' }, { status: 401, statusText: 'x' });
     expect(error).toBeTruthy();
     expect(auth.renovar).toHaveBeenCalledTimes(1);
+  });
+
+  it('si la renovación perdió la carrera (ok con el token de otra pestaña), reintenta con ese token sin cerrar sesión', async () => {
+    auth.renovar.mockImplementation(async () => {
+      token = 'AT-OTRA';
+      return 'ok';
+    });
+    client.get(`${API}/usuarios`).subscribe();
+    http.expectOne(`${API}/usuarios`).flush({ codigo: 'SESION_INVALIDA' }, { status: 401, statusText: 'x' });
+    await flushAsync();
+    expect(http.expectOne(`${API}/usuarios`).request.headers.get('Authorization')).toBe('Bearer AT-OTRA');
+    expect(auth.expirar).not.toHaveBeenCalled();
   });
 
   it('refresh inválido: cierra la sesión local y propaga el error', async () => {

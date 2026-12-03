@@ -10,7 +10,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { InactividadService } from './core/auth/inactividad.service';
-import { InactividadDialogo } from './shared/dialogos/inactividad';
+import type { InactividadDialogo } from './shared/dialogos/inactividad';
 import { Icon } from './shared/state/icon';
 import { State } from './shared/state/state';
 
@@ -44,15 +44,21 @@ export class App {
   });
 
   private avisoInactividad: MatDialogRef<InactividadDialogo> | null = null;
+  private abriendoAviso = false;
 
   constructor() {
     effect(() => {
       if (this.inactividad.avisoVisible()) {
-        this.avisoInactividad ??= this.dialogo.open(InactividadDialogo, { disableClose: true, maxWidth: '480px' });
+        void this.abrirAvisoInactividad();
       } else if (this.avisoInactividad) {
         this.avisoInactividad.close();
         this.avisoInactividad = null;
       }
+    });
+
+    // Sin usuario no debe quedar ningún diálogo abierto (contraseña temporal, confirmaciones…).
+    effect(() => {
+      if (!this.auth.usuario()) this.dialogo.closeAll();
     });
 
     // Al cambiar de pantalla el foco va al campo marcado o al h1 (lectores de pantalla); en la carga inicial solo a campos marcados.
@@ -62,6 +68,22 @@ export class App {
       primera = false;
       setTimeout(() => this.enfocarContenido(esPrimera));
     });
+  }
+
+  /** El diálogo se carga en diferido: no pesa en el bundle inicial. */
+  private async abrirAvisoInactividad(): Promise<void> {
+    if (this.avisoInactividad || this.abriendoAviso) return;
+    this.abriendoAviso = true;
+    try {
+      const { InactividadDialogo } = await import('./shared/dialogos/inactividad');
+      if (this.inactividad.avisoVisible()) {
+        const ref = this.dialogo.open(InactividadDialogo, { disableClose: true, maxWidth: '480px' });
+        this.avisoInactividad = ref;
+        ref.afterClosed().subscribe(() => (this.avisoInactividad = null));
+      }
+    } finally {
+      this.abriendoAviso = false;
+    }
   }
 
   private enfocarContenido(soloCampo: boolean): void {

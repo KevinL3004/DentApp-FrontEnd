@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormGroupDirective, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -27,7 +27,10 @@ export const correoValido = (c: AbstractControl<string>): ValidationErrors | nul
         <h1 class="titulo" tabindex="-1">Iniciar sesión</h1>
         <form class="pila" [formGroup]="form" (ngSubmit)="enviar()" novalidate #formulario>
           @if (info()) {
-            <dentapp-aviso kind="info" rol="status">{{ info() }}</dentapp-aviso>
+            <dentapp-aviso [kind]="salidaPendiente() ? 'warning' : 'info'" rol="status">{{ info() }}</dentapp-aviso>
+            @if (salidaPendiente()) {
+              <button mat-stroked-button type="button" (click)="reintentarCierre()">Reintentar cierre de sesión</button>
+            }
           }
           @if (error()) {
             <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso>
@@ -68,7 +71,10 @@ export class Login {
   private readonly raiz = viewChild.required<ElementRef<HTMLElement>>('formulario');
   private readonly banner = viewChild(Aviso);
 
-  protected readonly info = signal<string | null>(this.auth.consumirAviso());
+  private readonly directiva = viewChild.required(FormGroupDirective);
+  /** Aviso informativo del servicio (p. ej. "Cerraste sesión."); puede llegar después de abrir la pantalla. */
+  protected readonly info = this.auth.aviso;
+  protected readonly salidaPendiente = this.auth.salidaPendiente;
   protected readonly error = signal<string | null>(null);
   protected readonly enCurso = signal(false);
 
@@ -76,6 +82,10 @@ export class Login {
     correo: [this.auth.correoRecordado, [Validators.required, correoValido, Validators.maxLength(254)]],
     password: ['', [Validators.required, Validators.maxLength(128)]],
   });
+
+  protected reintentarCierre(): void {
+    void this.auth.reintentarCierre();
+  }
 
   protected async enviar(): Promise<void> {
     if (this.enCurso()) return;
@@ -86,7 +96,7 @@ export class Login {
     }
     this.enCurso.set(true);
     this.error.set(null);
-    this.info.set(null);
+    this.auth.consumirAviso();
     try {
       const { correo, password } = this.form.getRawValue();
       const paso = await this.auth.login(correo.trim().toLowerCase(), password);
@@ -94,7 +104,8 @@ export class Login {
     } catch (e) {
       // Un solo texto para cualquier fallo de credenciales (cuenta inexistente, bloqueada, desactivada…).
       this.error.set(leerError(e).status === 401 ? TEXTO_CREDENCIALES : mensajeError(e));
-      this.form.controls.password.reset('');
+      const { correo } = this.form.getRawValue();
+      this.directiva().resetForm({ correo, password: '' }); // sin "Escribe tu contraseña" tras el error
       setTimeout(() => this.banner()?.focus());
     } finally {
       this.enCurso.set(false);

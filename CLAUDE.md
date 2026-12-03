@@ -47,7 +47,9 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 - Arranque: `sesionGuard` restaura la sesión por cookie; red caída o 5xx va a `/sin-conexion` (no a login).
 - Rutas: públicas `/iniciar-sesion`, `/mfa/*`, `/sin-conexion`; `/cambiar-password-temporal` (única permitida con contraseña temporal); protegidas por `sesionGuard`: `/`, `/cuenta/*`; `/administracion/usuarios*` (DOCTOR, ENCARGADA); `/administracion/bitacora` (solo DOCTOR). Ocultar en el menú es comodidad: el API revalida.
 - `?volver=` solo con rutas internas conocidas (`rutaInternaSegura`). Textos de error: siempre por `mensajeError`, nunca el `mensaje` crudo del servidor.
-- Aviso de inactividad a los 28 min (cuenta regresiva de 2 min) y latido máximo cada 5 min.
+- Seguridad de despliegue: build sin scripts inline (`inlineCritical: false`), verificado con CSP estricta `script-src 'self'`; las cabeceras que debe poner el servidor (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, no-store en `index.html` y `config.json`) están en el README. Modo local = `npm start` en 8080.
+- Cierre de sesión: se limpia lo local primero y luego se revoca en el servidor; si falla por red/5xx, el login ofrece reintentar. El portapapeles con secretos se intenta vaciar a los 60 s.
+- Aviso de inactividad a los 28 min (cuenta regresiva de 2 min por tiempo real) y latido máximo cada 5 min; la actividad se comparte entre pestañas por `BroadcastChannel`.
 
 ## Reglas
 - **KISS**: la solución más simple que cumpla el requisito; reutiliza Angular Material antes de crear componentes propios.

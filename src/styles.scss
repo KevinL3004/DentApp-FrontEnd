@@ -93,7 +93,7 @@ table.tabla td { padding: var(--dentapp-space-3); border-block-end: 1px solid va
 .solo-impresion { display: none; }
 @media print {
   .no-imprimir { display: none !important; }
-  .solo-impresion { display: block; color: #000; }
+  .solo-impresion { display: block; color: var(--dentapp-ink); }
 }
 
 /* Iconos propios dentro de botones y chips: alineados con el texto */

@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Api } from '../http/api';
-import { leerError } from '../http/api-error';
+import { leerError, mensajeError } from '../http/api-error';
 import {
   ConfiguracionMfa,
   EstadoMfa,
@@ -20,10 +20,12 @@ export type ResultadoRenovacion = 'ok' | 'invalida' | 'error';
 
 export const AVISO_EXPIRADA = 'Tu sesión terminó por inactividad o por tiempo. Inicia sesión de nuevo.';
 const AVISO_OTRA_PESTANA = 'Cerraste sesión en otra pestaña.';
+const AVISO_SALIDA_FALLIDA = 'No se pudo cerrar la sesión en el servidor; vuelve a intentarlo o cierra el navegador.';
 
 type Mensaje =
   | { tipo: 'sesion'; accessToken: string; usuario: UsuarioSesion }
-  | { tipo: 'salida'; motivo: 'logout' | 'expirada' };
+  | { tipo: 'salida'; motivo: 'logout' | 'expirada' }
+  | { tipo: 'actividad' };
 
 /**
  * Estado de autenticación de la web. El access token vive solo en memoria (signal);
@@ -41,6 +43,9 @@ export class AuthService {
   private readonly _codigos = signal<{ codigos: string[]; correo: string } | null>(null);
   private readonly _aviso = signal<string | null>(null);
   private readonly _cargando = signal(true);
+  private readonly _salidaPendiente = signal(false);
+  private readonly _errorInicio = signal<string | null>(null);
+  private readonly _actividadRemota = signal(0);
 
   readonly usuario = this._usuario.asReadonly();
   readonly autenticado = computed(() => this._usuario() !== null && this._token() !== null);
@@ -49,6 +54,12 @@ export class AuthService {
   readonly aviso = this._aviso.asReadonly();
   /** true mientras se intenta restaurar la sesión al arrancar. */
   readonly cargando = this._cargando.asReadonly();
+  /** true si el cierre de sesión no llegó al servidor (red o 5xx): la pantalla de login ofrece reintentar. */
+  readonly salidaPendiente = this._salidaPendiente.asReadonly();
+  /** Texto del último fallo al restaurar la sesión (red, 429, 5xx). */
+  readonly errorInicio = this._errorInicio.asReadonly();
+  /** Sube cada vez que otra pestaña registra actividad del usuario. */
+  readonly actividadRemota = this._actividadRemota.asReadonly();
 
   /** Correo escrito en el login (solo memoria) para conservarlo si hay que volver a empezar. */
   correoRecordado = '';
@@ -57,6 +68,10 @@ export class AuthService {
   private inicio: Promise<EstadoInicio> | null = null;
   private intentoCompleto = false;
   private renovacion: Promise<ResultadoRenovacion> | null = null;
+  /** Mientras se revoca la sesión en el servidor la pantalla ya está limpia; el token se guarda solo para ese POST. */
+  private cerrando = false;
+  private tokenSalida: string | null = null;
+  private salidaTodas = false;
   private ultimaLlamadaMs = Date.now();
   private readonly canal =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dentapp-auth') : null;
@@ -66,7 +81,7 @@ export class AuthService {
   }
 
   accessToken(): string | null {
-    return this._token();
+    return this._token() ?? this.tokenSalida;
   }
 
   registrarLlamada(): void {
@@ -135,14 +150,39 @@ export class AuthService {
     const actual = this._token();
     if (actual && actual !== tokenFallido) return 'ok';
     try {
-      const r = await firstValueFrom(this.api.post<RespuestaSesion>('/auth/refresh', {}, true));
+      const r = await this.pedirRefresh();
+      if (r === 'concurrente') {
+        // Otra pestaña ganó la carrera de la rotación: no es sesión perdida. Se reintenta la petición
+        // original con el token que esa pestaña haya difundido (si no llegó aún, con el actual).
+        return 'ok';
+      }
+      if (this.cerrando) {
+        this.tokenSalida = r.accessToken; // solo para completar el logout; no reabre la sesión en pantalla
+        return 'ok';
+      }
+      const yo = this._usuario();
+      if (yo && yo.id !== r.usuario.id) return 'invalida'; // la cookie ya es de otra persona
+      this._errorInicio.set(null);
       this.aplicarSesion(r);
       this.difundir({ tipo: 'sesion', accessToken: r.accessToken, usuario: r.usuario });
       return 'ok';
     } catch (e) {
-      const err = leerError(e);
-      return err.status === 401 ? 'invalida' : 'error';
+      if (leerError(e).status === 401) return 'invalida';
+      this._errorInicio.set(mensajeError(e));
+      return 'error';
     }
+  }
+
+  /** POST /auth/refresh; ante REFRESH_CONCURRENTE (401) reintenta una vez con la cookie actual y, si persiste, devuelve 'concurrente'. */
+  private async pedirRefresh(): Promise<RespuestaSesion | 'concurrente'> {
+    for (let intento = 0; intento < 2; intento++) {
+      try {
+        return await firstValueFrom(this.api.post<RespuestaSesion>('/auth/refresh', {}, true));
+      } catch (e) {
+        if (leerError(e).codigo !== 'REFRESH_CONCURRENTE') throw e;
+      }
+    }
+    return 'concurrente';
   }
 
   // ---------- Login y MFA ----------
@@ -192,6 +232,12 @@ export class AuthService {
     this._codigos.set(null);
   }
 
+  /** Abandona el paso MFA y vuelve al login sin aviso. */
+  volverAlLogin(): void {
+    this._mfa.set(null);
+    void this.router.navigate(['/iniciar-sesion']);
+  }
+
   /** Vuelve al login conservando el correo (MFA vencido, bloqueo, etc.). */
   reiniciarLogin(aviso: string): void {
     this._mfa.set(null);
@@ -205,6 +251,12 @@ export class AuthService {
     const u = await firstValueFrom(this.api.get<UsuarioDto>('/usuarios/me'));
     const actual = this._usuario();
     if (actual) this._usuario.set({ ...actual, nombre: u.nombre, correo: u.correo, rol: u.rol, debeCambiarPassword: u.debeCambiarPassword });
+  }
+
+  /** Tras cambiar la contraseña con éxito: el aviso de cambio obligatorio ya no aplica (se confirma luego con el servidor). */
+  marcarPasswordCambiada(): void {
+    const u = this._usuario();
+    if (u) this._usuario.set({ ...u, debeCambiarPassword: false });
   }
 
   /** Latido ligero: renueva la actividad de la sesión en el servidor. */
@@ -233,15 +285,63 @@ export class AuthService {
 
   // ---------- Salida ----------
 
-  /** Revoca la sesión en el servidor (si se puede) y limpia lo local; `expirada` = cierre por inactividad. */
+  /**
+   * Cierra la sesión: primero limpia lo local (nada de datos en pantalla esperando al servidor) y después
+   * revoca en el servidor. Si eso falla por red o 5xx no se dice "Cerraste sesión": se ofrece reintentar.
+   * `expirada` = cierre por inactividad.
+   */
   async cerrarSesion(todas = false, expirada = false): Promise<void> {
+    if (this.cerrando || !this._usuario()) return;
+    this.cerrando = true;
+    this.tokenSalida = this._token();
+    this.salidaTodas = todas;
+    this.limpiar();
+    this.correoRecordado = '';
+    this._aviso.set(expirada ? AVISO_EXPIRADA : null);
+    this.difundir({ tipo: 'salida', motivo: expirada ? 'expirada' : 'logout' });
+    void this.router.navigate(['/iniciar-sesion']);
+    await this.revocarEnServidor(expirada);
+  }
+
+  /** Reintenta la revocación (la cookie permite obtener un token nuevo solo para esa llamada). */
+  async reintentarCierre(): Promise<void> {
+    if (this.cerrando) return;
+    this.cerrando = true;
+    this._salidaPendiente.set(false);
+    this._aviso.set(null);
     try {
-      await firstValueFrom(this.api.post<void>('/auth/logout', todas ? { todas: true } : {}, true));
-    } catch {
-      // sin red o sesión ya inválida: igual se limpia lo local
+      const r = await firstValueFrom(this.api.post<RespuestaSesion>('/auth/refresh', {}, true));
+      this.tokenSalida = r.accessToken;
+    } catch (e) {
+      const err = leerError(e);
+      if (err.status !== 401) {
+        this.terminarRevocacion(false, false);
+        return;
+      }
+      // 401: la cookie ya no sirve, no hay nada que revocar
+      this.terminarRevocacion(true, false);
+      return;
     }
-    if (expirada) this.salir(AVISO_EXPIRADA, 'expirada');
-    else this.salir('Cerraste sesión.', 'logout');
+    await this.revocarEnServidor(false);
+  }
+
+  private async revocarEnServidor(expirada: boolean): Promise<void> {
+    let ok = true;
+    try {
+      await firstValueFrom(this.api.post<void>('/auth/logout', this.salidaTodas ? { todas: true } : {}, true));
+    } catch (e) {
+      const err = leerError(e);
+      ok = !(err.red || err.status >= 500); // 401/403: la sesión ya no existe en el servidor
+    }
+    this.terminarRevocacion(ok, expirada);
+  }
+
+  private terminarRevocacion(ok: boolean, expirada: boolean): void {
+    this.cerrando = false;
+    this.tokenSalida = null;
+    this._salidaPendiente.set(!ok);
+    if (!ok) this._aviso.set(AVISO_SALIDA_FALLIDA);
+    else if (!expirada) this._aviso.set('Cerraste sesión.');
   }
 
   /** Sesión terminada por el servidor o por inactividad. */
@@ -255,6 +355,11 @@ export class AuthService {
     this._aviso.set(aviso);
     this.difundir({ tipo: 'salida', motivo });
     void this.router.navigate(['/iniciar-sesion']);
+  }
+
+  /** Avisa a las demás pestañas de que hubo actividad del usuario (el reloj de inactividad es compartido). */
+  difundirActividad(): void {
+    this.difundir({ tipo: 'actividad' });
   }
 
   private limpiar(): void {
@@ -292,8 +397,11 @@ export class AuthService {
         this._token.set(m.accessToken);
         this._usuario.set(m.usuario);
       }
+    } else if (m.tipo === 'actividad') {
+      if (this._usuario()) this._actividadRemota.update((n) => n + 1);
     } else if (m.tipo === 'salida' && (this._usuario() || this._mfa())) {
       this.limpiar();
+      if (m.motivo === 'logout') this.correoRecordado = '';
       this._aviso.set(m.motivo === 'expirada' ? AVISO_EXPIRADA : AVISO_OTRA_PESTANA);
       void this.router.navigate(['/iniciar-sesion']);
     }

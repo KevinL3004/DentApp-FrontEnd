@@ -10,6 +10,7 @@ import { Aviso } from '../../shared/aviso/aviso';
 import { Confirmar } from '../../shared/dialogos/confirmar';
 import { Icon } from '../../shared/state/icon';
 import { State } from '../../shared/state/state';
+import { nombreDispositivo } from '../../shared/util/dispositivo-nombre';
 import { fechaHora, hace } from '../../shared/util/fechas';
 
 @Component({
@@ -41,7 +42,7 @@ import { fechaHora, hace } from '../../shared/util/fechas';
                 <div class="info">
                   <dentapp-icon [name]="s.cliente === 'WEB' ? 'web' : 'phone_android'" />
                   <div>
-                    <p class="nombre">{{ s.cliente === 'WEB' ? 'Navegador web' : 'App móvil' }} · {{ s.dispositivoNombre || 'Dispositivo sin nombre' }}</p>
+                    <p class="nombre">{{ s.cliente === 'WEB' ? 'Navegador web' : 'App móvil' }} · {{ dispositivo(s) }}</p>
                     <p class="meta">Dirección IP: {{ s.ip || 'No disponible' }}</p>
                     <p class="meta">Inició: <time [attr.datetime]="s.creadoEn">{{ fechaHora(s.creadoEn) }}</time></p>
                     <p class="meta">Última actividad: <time [attr.datetime]="s.ultimaActividadEn" [title]="fechaHora(s.ultimaActividadEn)">{{ hace(s.ultimaActividadEn) }}</time></p>
@@ -80,8 +81,10 @@ export class MisSesiones {
     void this.cargar();
   }
 
+  protected readonly dispositivo = (s: SesionDispositivo) => nombreDispositivo(s.dispositivoNombre);
+
   protected nombre(s: SesionDispositivo): string {
-    return `${s.cliente === 'WEB' ? 'Navegador web' : 'App móvil'}, ${s.dispositivoNombre || 'dispositivo sin nombre'}`;
+    return `${s.cliente === 'WEB' ? 'Navegador web' : 'App móvil'}, ${nombreDispositivo(s.dispositivoNombre).toLowerCase()}`;
   }
 
   protected async cargar(): Promise<void> {

@@ -32,12 +32,11 @@ export class AuditoriaService {
     );
   }
 
-  /** Lista de acciones del servidor; tolera forma de arreglo o `{ acciones | items }`. Falla → null. */
+  /** Lista cerrada de acciones (arreglo plano de textos). Si falla, la pantalla usa su lista fija. */
   async acciones(): Promise<string[] | null> {
     try {
-      const r = await firstValueFrom(this.api.get<unknown>('/auditoria/acciones'));
-      const lista = Array.isArray(r) ? r : ((r as { acciones?: unknown; items?: unknown })?.acciones ?? (r as { items?: unknown })?.items);
-      return Array.isArray(lista) ? lista.filter((a): a is string => typeof a === 'string') : null;
+      const r = await firstValueFrom(this.api.get<string[]>('/auditoria/acciones'));
+      return Array.isArray(r) ? r.filter((a) => typeof a === 'string') : null;
     } catch {
       return null;
     }

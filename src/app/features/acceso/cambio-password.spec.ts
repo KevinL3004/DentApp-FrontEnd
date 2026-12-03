@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { CambioPassword } from './cambio-password';
 
 describe('CambioPassword', () => {
-  const auth = { cambiarPassword: vi.fn(), recargarUsuario: vi.fn(), destinoPostLogin: vi.fn(() => '/'), cerrarSesion: vi.fn() };
+  const auth = { cambiarPassword: vi.fn(), recargarUsuario: vi.fn(() => Promise.reject(new Error('lento'))), marcarPasswordCambiada: vi.fn(), destinoPostLogin: vi.fn(() => '/'), cerrarSesion: vi.fn() };
   let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
   function crear(obligatorio: boolean) {
@@ -60,7 +60,8 @@ describe('CambioPassword', () => {
     const f = crear(true);
     await enviar(f, 'Temporal-123456', 'cuatro palabras que solo yo se', 'cuatro palabras que solo yo se');
     expect(auth.cambiarPassword).toHaveBeenCalledWith('Temporal-123456', 'cuatro palabras que solo yo se');
-    expect(auth.recargarUsuario).toHaveBeenCalled();
+    expect(auth.marcarPasswordCambiada).toHaveBeenCalled();
+    expect(auth.recargarUsuario).toHaveBeenCalled(); // aunque falle, no bloquea el flujo
     expect(navigateByUrl).toHaveBeenCalledWith('/');
   });
 

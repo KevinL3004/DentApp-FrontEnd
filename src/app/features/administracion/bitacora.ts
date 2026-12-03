@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -161,6 +161,7 @@ class PaginadorEs extends MatPaginatorIntl {
 export class Bitacora {
   private readonly servicio = inject(AuditoriaService);
   private readonly usuarios = inject(UsuariosService);
+  private readonly injector = inject(Injector);
   private readonly resultados = viewChild<ElementRef<HTMLElement>>('resultados');
 
   protected readonly form = inject(NonNullableFormBuilder).group({ desde: [''], hasta: [''], usuarioId: [''], accion: [''] });
@@ -213,7 +214,8 @@ export class Bitacora {
   protected cambiarPagina(ev: PageEvent): void {
     this.pagina.set(ev.pageIndex + 1);
     this.tamano.set(ev.pageSize);
-    void this.cargar().then(() => this.resultados()?.nativeElement.focus());
+    // El encabezado de resultados se vuelve a pintar al terminar la carga: se enfoca tras ese render.
+    void this.cargar().then(() => afterNextRender(() => this.resultados()?.nativeElement.focus(), { injector: this.injector }));
   }
 
   protected async cargar(): Promise<void> {

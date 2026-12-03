@@ -6,8 +6,11 @@ import { AVISO_MS, CUENTA_REGRESIVA_S, InactividadService } from './inactividad.
 describe('InactividadService', () => {
   const autenticado = signal(false);
   let llamadaHaceMs = 0;
+  const remota = signal(0);
   const auth = {
     autenticado,
+    actividadRemota: remota,
+    difundirActividad: vi.fn(),
     latido: vi.fn(() => Promise.resolve()),
     registrarLlamada: vi.fn(() => (llamadaHaceMs = 0)),
     msDesdeUltimaLlamada: vi.fn(() => llamadaHaceMs),
@@ -57,6 +60,36 @@ describe('InactividadService', () => {
     llamadaHaceMs = 5 * 60_000;
     document.dispatchEvent(new Event('pointerdown'));
     expect(auth.latido).toHaveBeenCalledTimes(1);
+  });
+
+  it('la actividad se difunde a las demás pestañas', () => {
+    document.dispatchEvent(new Event('keydown'));
+    expect(auth.difundirActividad).toHaveBeenCalled();
+  });
+
+  it('actividad en otra pestaña reinicia el reloj y cierra el aviso propio', () => {
+    vi.advanceTimersByTime(AVISO_MS - 1000);
+    remota.update((n) => n + 1);
+    TestBed.tick();
+    vi.advanceTimersByTime(AVISO_MS - 1000);
+    expect(servicio.avisoVisible()).toBe(false);
+    vi.advanceTimersByTime(1000); // sin más actividad vuelve a avisar
+    expect(servicio.avisoVisible()).toBe(true);
+    remota.update((n) => n + 1);
+    TestBed.tick();
+    expect(servicio.avisoVisible()).toBe(false);
+  });
+
+  it('la cuenta regresiva usa tiempo real: tras una pausa larga recalcula al volver a la pestaña', () => {
+    vi.advanceTimersByTime(AVISO_MS);
+    expect(servicio.avisoVisible()).toBe(true);
+    // la pestaña estuvo oculta: el reloj avanzó 90 s sin que corrieran los ticks
+    vi.setSystemTime(Date.now() + 90_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(servicio.segundosRestantes()).toBe(30);
+    vi.setSystemTime(Date.now() + 40_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(auth.cerrarSesion).toHaveBeenCalledWith(false, true);
   });
 
   it('al llegar a cero cierra la sesión por inactividad', () => {

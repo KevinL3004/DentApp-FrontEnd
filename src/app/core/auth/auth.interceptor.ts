@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType, HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, from, switchMap, tap, throwError } from 'rxjs';
 import { AppConfigService } from '../config/app-config.service';
@@ -20,14 +20,14 @@ function conToken(req: HttpRequest<unknown>, token: string | null): HttpRequest<
 export const authInterceptor: HttpInterceptorFn = (req, next: HttpHandlerFn) => {
   const auth = inject(AuthService);
   const base = inject(AppConfigService).apiUrl();
-  if (!base || !req.url.startsWith(base)) return next(req);
+  if (!base || !(req.url === base || req.url.startsWith(base + '/'))) return next(req);
 
   const ruta = req.url.slice(base.length);
   const esIngreso = SIN_REFRESH.some((r) => ruta.startsWith(r));
   const tokenUsado = esIngreso ? null : auth.accessToken();
 
   return next(conToken(req, tokenUsado)).pipe(
-    tap({ next: (ev) => ev.type !== 0 && auth.registrarLlamada() }),
+    tap({ next: (ev) => ev.type !== HttpEventType.Sent && auth.registrarLlamada() }),
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse)) return throwError(() => error);
       const { status, codigo } = leerError(error);

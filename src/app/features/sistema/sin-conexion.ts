@@ -15,7 +15,7 @@ import { State } from '../../shared/state/state';
     @if (reintentando()) {
       <dentapp-state kind="loading" message="Comprobando…" />
     } @else {
-      <dentapp-state kind="error" message="No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.">
+      <dentapp-state kind="error" [message]="mensaje()">
         <button mat-stroked-button type="button" (click)="reintentar()">Reintentar</button>
       </dentapp-state>
     }
@@ -26,6 +26,7 @@ export class SinConexion {
   private readonly router = inject(Router);
   private readonly destino = rutaInternaSegura(inject(ActivatedRoute).snapshot.queryParamMap.get('volver')) ?? '/';
   protected readonly reintentando = signal(false);
+  protected readonly mensaje = () => this.auth.errorInicio() ?? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
 
   protected async reintentar(): Promise<void> {
     this.reintentando.set(true);

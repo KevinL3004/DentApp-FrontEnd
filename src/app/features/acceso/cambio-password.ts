@@ -133,7 +133,9 @@ export class CambioPassword {
       await this.auth.cambiarPassword(actual, nueva);
       this.fallosActual = 0;
       if (this.obligatorio) {
-        await this.auth.recargarUsuario();
+        // El éxito ya está confirmado por el servidor: no se bloquea el flujo esperando /usuarios/me.
+        this.auth.marcarPasswordCambiada();
+        this.auth.recargarUsuario().catch(() => undefined);
         this.snack.open('Contraseña guardada.', undefined, { duration: 5000 });
         await this.router.navigateByUrl(this.auth.destinoPostLogin());
       } else {

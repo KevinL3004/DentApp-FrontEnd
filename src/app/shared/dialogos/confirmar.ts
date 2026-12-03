@@ -48,7 +48,7 @@ export interface DatosConfirmar<T = unknown> {
     </mat-dialog-actions>
   `,
   styles: `
-    .destructiva { --mat-button-filled-container-color: var(--dentapp-error); --mat-button-filled-label-text-color: #fff; }
+    .destructiva { --mat-button-filled-container-color: var(--dentapp-error); --mat-button-filled-label-text-color: var(--dentapp-on-primary); }
     dentapp-aviso { margin-block-start: var(--dentapp-space-3); }
     mat-dialog-content p { margin-block-start: 0; }
   `,

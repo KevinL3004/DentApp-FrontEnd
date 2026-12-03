@@ -23,6 +23,7 @@ import { Confirmar, DatosConfirmar } from '../../shared/dialogos/confirmar';
 import { PasswordTemporalDialogo } from '../../shared/dialogos/password-temporal';
 import { Icon } from '../../shared/state/icon';
 import { State } from '../../shared/state/state';
+import { puedeGestionar } from '../../core/auth/politica-roles';
 import { ChipEstado, chipsDe } from './usuario-estado';
 
 type FiltroEstado = 'activos' | 'desactivados' | 'todos';
@@ -128,8 +129,10 @@ const noDisponible = (e: unknown) => (leerError(e).status === 404 ? 'Ese usuario
                       </span>
                     </td>
                     <td class="accion-celda">
+                      @if (esYo(u) || puedeGestionar(miRol(), u.rol)) {
                       <button mat-icon-button type="button" [id]="'acciones-' + u.id" [attr.aria-label]="'Acciones de ' + u.nombre"
                         [matMenuTriggerFor]="menu" [matMenuTriggerData]="{ u: u }"><dentapp-icon name="more_vert" /></button>
+                      }
                     </td>
                   </tr>
                 }
@@ -218,6 +221,9 @@ export class UsuariosLista {
     void this.cargar();
   }
 
+  protected readonly puedeGestionar = puedeGestionar;
+  protected readonly miRol = computed(() => this.auth.usuario()?.rol);
+  private peticion = 0;
   protected esYo = (u: UsuarioDto) => u.id === this.auth.usuario()?.id;
   protected nombreRol = (r: Rol) => NOMBRE_ROL[r];
   protected chips = (u: UsuarioDto): ChipEstado[] => chipsDe(u);
@@ -249,13 +255,16 @@ export class UsuariosLista {
   }
 
   protected async cargar(): Promise<void> {
+    const n = ++this.peticion;
     this.estado.set('cargando');
     try {
       const r = await this.usuarios.listar(this.estadoFiltro() !== 'activos', this.pagina(), TAMANO);
+      if (n !== this.peticion) return; // respuesta obsoleta: ya hay una petición más nueva
       this.lista.set(r.items);
       this.total.set(r.total);
       this.estado.set('listo');
     } catch (e) {
+      if (n !== this.peticion) return;
       const err = leerError(e);
       this.sinAcceso.set(err.status === 403);
       this.error.set(err.status === 403 ? 'No tienes acceso a esta sección.' : mensajeError(e));

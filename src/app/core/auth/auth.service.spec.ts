@@ -140,27 +140,145 @@ describe('AuthService', () => {
     expect(await b).toBe('error');
   });
 
-  it('cerrarSesion: llama logout con credenciales, limpia lo local y deja el aviso; aunque falle la red', async () => {
+  async function conSesion(token = 'AT1') {
     const i = auth.iniciar();
-    http.expectOne(`${API}/auth/refresh`).flush(sesion());
+    http.expectOne(`${API}/auth/refresh`).flush(sesion(token));
     await i;
-    const p = auth.cerrarSesion();
-    const req = http.expectOne(`${API}/auth/logout`);
-    expect(req.request.withCredentials).toBe(true);
-    req.error(new ProgressEvent('error'));
-    await p;
-    expect(auth.autenticado()).toBe(false);
-    expect(auth.accessToken()).toBeNull();
-    expect(auth.consumirAviso()).toBe('Cerraste sesión.');
-    expect(navigate).toHaveBeenCalledWith(['/iniciar-sesion']);
+  }
+  const sinContenido = { status: 204, statusText: 'No Content' };
+
+  it('REFRESH_CONCURRENTE: reintenta una vez con la cookie actual y, si funciona, abre la sesión', async () => {
+    const p = auth.renovar(null);
+    http.expectOne(`${API}/auth/refresh`).flush({ codigo: 'REFRESH_CONCURRENTE' }, { status: 401, statusText: 'x' });
+    await flushAsync();
+    http.expectOne(`${API}/auth/refresh`).flush(sesion('AT7'));
+    expect(await p).toBe('ok');
+    expect(auth.accessToken()).toBe('AT7');
   });
 
-  it('cerrarSesion(todas) envía { todas: true }', async () => {
-    const p = auth.cerrarSesion(true);
+  it('REFRESH_CONCURRENTE persistente: nunca cierra sesión; devuelve ok para reintentar con el token de la otra pestaña', async () => {
+    await conSesion('AT1');
+    const p = auth.renovar('AT1');
+    http.expectOne(`${API}/auth/refresh`).flush({ codigo: 'REFRESH_CONCURRENTE' }, { status: 401, statusText: 'x' });
+    await flushAsync();
+    // la otra pestaña difunde su token mientras tanto
+    auth['alRecibir']({ tipo: 'sesion', accessToken: 'AT-OTRA', usuario: { ...usuario } });
+    http.expectOne(`${API}/auth/refresh`).flush({ codigo: 'REFRESH_CONCURRENTE' }, { status: 401, statusText: 'x' });
+    expect(await p).toBe('ok');
+    expect(auth.accessToken()).toBe('AT-OTRA');
+    expect(auth.autenticado()).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('cerrarSesion: limpia lo local primero, luego revoca (con credenciales) y confirma', async () => {
+    await conSesion();
+    auth.correoRecordado = 'a@b.co';
+    const p = auth.cerrarSesion();
+    // antes de que responda el servidor ya no hay datos ni token en pantalla
+    expect(auth.autenticado()).toBe(false);
+    expect(auth.usuario()).toBeNull();
+    expect(auth.accessToken()).toBe('AT1'); // solo disponible para el POST de logout
+    expect(navigate).toHaveBeenCalledWith(['/iniciar-sesion']);
+    expect(auth.correoRecordado).toBe('');
+    expect(auth.aviso()).toBeNull();
+    const req = http.expectOne(`${API}/auth/logout`);
+    expect(req.request.withCredentials).toBe(true);
+    req.flush(null, sinContenido);
+    await p;
+    expect(auth.accessToken()).toBeNull();
+    expect(auth.aviso()).toBe('Cerraste sesión.');
+    expect(auth.salidaPendiente()).toBe(false);
+  });
+
+  it('cerrarSesion con fallo de red o 5xx: no dice "Cerraste sesión" y ofrece reintentar', async () => {
+    await conSesion();
+    const p = auth.cerrarSesion();
+    http.expectOne(`${API}/auth/logout`).error(new ProgressEvent('error'));
+    await p;
+    expect(auth.aviso()).toBe('No se pudo cerrar la sesión en el servidor; vuelve a intentarlo o cierra el navegador.');
+    expect(auth.salidaPendiente()).toBe(true);
+
+    // reintento: obtiene un token solo para revocar, sin reabrir la sesión en pantalla
+    const r = auth.reintentarCierre();
+    http.expectOne(`${API}/auth/refresh`).flush(sesion('AT2'));
+    await flushAsync();
+    expect(auth.autenticado()).toBe(false);
+    http.expectOne(`${API}/auth/logout`).flush(null, sinContenido);
+    await r;
+    expect(auth.aviso()).toBe('Cerraste sesión.');
+    expect(auth.salidaPendiente()).toBe(false);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('cerrarSesion: un 401 del logout se da por cerrado; 5xx no', async () => {
+    await conSesion();
+    const p = auth.cerrarSesion();
+    http.expectOne(`${API}/auth/logout`).flush({}, { status: 401, statusText: 'x' });
+    await p;
+    expect(auth.salidaPendiente()).toBe(false);
+    auth['aplicarSesion'](sesion());
+    const q = auth.cerrarSesion();
+    http.expectOne(`${API}/auth/logout`).flush({}, { status: 503, statusText: 'x' });
+    await q;
+    expect(auth.salidaPendiente()).toBe(true);
+  });
+
+  it('cerrarSesion(todas) envía { todas: true }; por inactividad no anuncia "Cerraste sesión"', async () => {
+    await conSesion();
+    const p = auth.cerrarSesion(true, true);
     const req = http.expectOne(`${API}/auth/logout`);
     expect(req.request.body).toEqual({ todas: true });
-    req.flush(null, { status: 204, statusText: 'No Content' });
+    req.flush(null, sinContenido);
     await p;
+    expect(auth.aviso()).toBe('Tu sesión terminó por inactividad o por tiempo. Inicia sesión de nuevo.');
+  });
+
+  it('cerrarSesion sin sesión no hace nada (evita doble aviso/navegación si ya expiró)', async () => {
+    await auth.cerrarSesion();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('si el refresh devuelve a otra persona, se trata como sesión inválida', async () => {
+    await conSesion('AT1');
+    const p = auth.renovar('AT1');
+    http.expectOne(`${API}/auth/refresh`).flush({ ...sesion('AT9'), usuario: { ...usuario, id: 'otro' } });
+    expect(await p).toBe('invalida');
+    expect(auth.accessToken()).toBe('AT1');
+  });
+
+  it('429 al arrancar es "error" con el tiempo real de Retry-After, no "sin conexión"', async () => {
+    const p = auth.iniciar();
+    http.expectOne(`${API}/auth/refresh`).flush({}, { status: 429, statusText: 'x', headers: { 'Retry-After': '30' } });
+    expect(await p).toBe('error');
+    expect(auth.errorInicio()).toBe('Demasiados intentos. Espera 30 segundos e inténtalo de nuevo.');
+    const q = auth.iniciar();
+    http.expectOne(`${API}/auth/refresh`).flush({}, { status: 503, statusText: 'x' });
+    await q;
+    expect(auth.errorInicio()).toContain('de nuestro lado');
+  });
+
+  it('actividad en otra pestaña sube el contador compartido (solo con sesión)', async () => {
+    auth['alRecibir']({ tipo: 'actividad' });
+    expect(auth.actividadRemota()).toBe(0);
+    await conSesion();
+    auth['alRecibir']({ tipo: 'actividad' });
+    expect(auth.actividadRemota()).toBe(1);
+    expect(() => auth.difundirActividad()).not.toThrow();
+  });
+
+  it('marcarPasswordCambiada quita el cambio obligatorio localmente', async () => {
+    const i = auth.iniciar();
+    http.expectOne(`${API}/auth/refresh`).flush(sesion('AT1', { usuario: { ...usuario, debeCambiarPassword: true } }));
+    await i;
+    auth.marcarPasswordCambiada();
+    expect(auth.usuario()?.debeCambiarPassword).toBe(false);
+  });
+
+  it('logout en otra pestaña también vacía el correo recordado', async () => {
+    await conSesion();
+    auth.correoRecordado = 'a@b.co';
+    auth['alRecibir']({ tipo: 'salida', motivo: 'logout' });
+    expect(auth.correoRecordado).toBe('');
   });
 
   it('otra pestaña cierra sesión: esta limpia y muestra el aviso', async () => {

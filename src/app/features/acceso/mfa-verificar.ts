@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormGroupDirective, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -70,6 +70,7 @@ export class MfaVerificar {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly raiz = viewChild.required<ElementRef<HTMLElement>>('formulario');
+  private readonly directiva = viewChild.required(FormGroupDirective);
 
   protected readonly msgCodigo = 'Escribe los 6 dígitos que muestra tu app.';
   protected readonly msgRecuperacion = 'Escribe el código de recuperación completo.';
@@ -89,12 +90,16 @@ export class MfaVerificar {
   protected alternar(): void {
     this.recuperacion.update((v) => !v);
     this.error.set(null);
-    this.form.reset();
+    this.directiva().resetForm();
+    this.enfocarCampo();
   }
 
   protected volver(): void {
-    this.auth.reiniciarLogin('');
-    this.auth.consumirAviso();
+    this.auth.volverAlLogin();
+  }
+
+  private enfocarCampo(): void {
+    setTimeout(() => this.raiz().nativeElement.querySelector<HTMLElement>('input')?.focus());
   }
 
   protected async verificar(): Promise<void> {
@@ -123,7 +128,9 @@ export class MfaVerificar {
             ? 'Ese código de recuperación no es válido o ya se usó.'
             : 'El código no es correcto. Prueba con el que muestra tu app ahora.',
         );
-        control.reset('');
+        // resetForm limpia también el estado "enviado": si no, además del aviso saldría "Escribe los 6 dígitos".
+        this.directiva().resetForm();
+        this.enfocarCampo();
       } else if (r.tipo === 'mensaje') {
         this.error.set(r.texto);
       }

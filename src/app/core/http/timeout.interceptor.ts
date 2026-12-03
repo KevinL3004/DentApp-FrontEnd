@@ -6,7 +6,8 @@ const LIMITE_MS = 15_000;
 
 /** Convierte la falta de respuesta en un HttpErrorResponse de estado 0 (la UI lo trata como "sin conexión"). */
 export const timeoutInterceptor: HttpInterceptorFn = (req, next) =>
-  next(req).pipe(
+  // Sin límite en /auth/refresh: abortarlo tras rotar la cookie dejaría la sesión desincronizada.
+  req.url.endsWith('/auth/refresh') ? next(req) : next(req).pipe(
     timeout(LIMITE_MS),
     catchError((e: unknown) =>
       throwError(() =>
