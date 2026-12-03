@@ -223,6 +223,58 @@ describe('AuthService', () => {
     expect(auth.salidaPendiente()).toBe(true);
   });
 
+  it.each([403, 400, 404, 429])('N1: un %i en el logout NO cuenta como cerrado: avisa y ofrece reintentar', async (status) => {
+    await conSesion();
+    const p = auth.cerrarSesion();
+    http.expectOne(`${API}/auth/logout`).flush({ codigo: 'ORIGEN_NO_PERMITIDO' }, { status, statusText: 'x' });
+    await p;
+    expect(auth.salidaPendiente()).toBe(true);
+    expect(auth.aviso()).toContain('No se pudo cerrar la sesión en el servidor');
+  });
+
+  it('M7: REFRESH_CONCURRENTE sin token nuevo de otra pestaña devuelve error (no ok sin sesión)', async () => {
+    const p = auth.renovar(null);
+    http.expectOne(`${API}/auth/refresh`).flush({ codigo: 'REFRESH_CONCURRENTE' }, { status: 401, statusText: 'x' });
+    await flushAsync();
+    http.expectOne(`${API}/auth/refresh`).flush({ codigo: 'REFRESH_CONCURRENTE' }, { status: 401, statusText: 'x' });
+    expect(await p).toBe('error');
+    expect(auth.autenticado()).toBe(false);
+  });
+
+  it('M5: si al terminar la revocación ya hay otra sesión, no se pisa con "Cerraste sesión."', async () => {
+    await conSesion();
+    const p = auth.cerrarSesion();
+    auth['aplicarSesion'](sesion('AT-NUEVA')); // otro login ocurrió mientras tanto
+    http.expectOne(`${API}/auth/logout`).flush(null, sinContenido);
+    await p;
+    expect(auth.aviso()).toBeNull();
+  });
+
+  it('M1: un cierre nuevo con sesión no queda bloqueado por un `cerrando` anterior', async () => {
+    await conSesion();
+    auth['cerrando'] = true; // estado atascado de un cierre previo
+    const p = auth.cerrarSesion();
+    http.expectOne(`${API}/auth/logout`).flush(null, sinContenido);
+    await p;
+    expect(auth.aviso()).toBe('Cerraste sesión.');
+  });
+
+  it('M2: la actividad se difunde como máximo una vez cada 5 s', () => {
+    vi.useFakeTimers();
+    try {
+      const post = vi.fn();
+      Object.defineProperty(auth, 'canal', { value: { postMessage: post } });
+      auth.difundirActividad();
+      auth.difundirActividad();
+      expect(post).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(5000);
+      auth.difundirActividad();
+      expect(post).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('cerrarSesion(todas) envía { todas: true }; por inactividad no anuncia "Cerraste sesión"', async () => {
     await conSesion();
     const p = auth.cerrarSesion(true, true);

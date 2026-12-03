@@ -72,6 +72,7 @@ export class AuthService {
   private cerrando = false;
   private tokenSalida: string | null = null;
   private salidaTodas = false;
+  private ultimaDifusionMs = 0;
   private ultimaLlamadaMs = Date.now();
   private readonly canal =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dentapp-auth') : null;
@@ -153,8 +154,9 @@ export class AuthService {
       const r = await this.pedirRefresh();
       if (r === 'concurrente') {
         // Otra pestaña ganó la carrera de la rotación: no es sesión perdida. Se reintenta la petición
-        // original con el token que esa pestaña haya difundido (si no llegó aún, con el actual).
-        return 'ok';
+        // original con el token que esa pestaña haya difundido. Sin token nuevo no hay nada que reintentar.
+        const nuevo = this._token();
+        return nuevo && nuevo !== tokenFallido ? 'ok' : 'error';
       }
       if (this.cerrando) {
         this.tokenSalida = r.accessToken; // solo para completar el logout; no reabre la sesión en pantalla
@@ -291,7 +293,7 @@ export class AuthService {
    * `expirada` = cierre por inactividad.
    */
   async cerrarSesion(todas = false, expirada = false): Promise<void> {
-    if (this.cerrando || !this._usuario()) return;
+    if (!this._usuario()) return; // un `cerrando` anterior no bloquea un cierre nuevo con sesión
     this.cerrando = true;
     this.tokenSalida = this._token();
     this.salidaTodas = todas;
@@ -331,7 +333,7 @@ export class AuthService {
       await firstValueFrom(this.api.post<void>('/auth/logout', this.salidaTodas ? { todas: true } : {}, true));
     } catch (e) {
       const err = leerError(e);
-      ok = !(err.red || err.status >= 500); // 401/403: la sesión ya no existe en el servidor
+      ok = err.status === 401; // solo un 401 prueba que la sesión ya no existe; lo demás se reintenta
     }
     this.terminarRevocacion(ok, expirada);
   }
@@ -341,7 +343,7 @@ export class AuthService {
     this.tokenSalida = null;
     this._salidaPendiente.set(!ok);
     if (!ok) this._aviso.set(AVISO_SALIDA_FALLIDA);
-    else if (!expirada) this._aviso.set('Cerraste sesión.');
+    else if (!expirada && !this._usuario()) this._aviso.set('Cerraste sesión.'); // si ya hay otra sesión, no se pisa
   }
 
   /** Sesión terminada por el servidor o por inactividad. */
@@ -359,6 +361,9 @@ export class AuthService {
 
   /** Avisa a las demás pestañas de que hubo actividad del usuario (el reloj de inactividad es compartido). */
   difundirActividad(): void {
+    const ahora = Date.now();
+    if (ahora - this.ultimaDifusionMs < 5000) return; // como máximo una vez cada 5 s
+    this.ultimaDifusionMs = ahora;
     this.difundir({ tipo: 'actividad' });
   }
 
