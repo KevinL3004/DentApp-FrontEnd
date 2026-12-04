@@ -17,6 +17,12 @@
   display: inline-flex; align-items: center; min-block-size: 44px;
   font-size: 1.375rem; font-weight: 700; color: var(--dentapp-ink); text-decoration: none; letter-spacing: 0.01em;
 }
+.espacio { flex: 1; }
+.nav { display: flex; gap: var(--dentapp-space-1); margin-inline-start: var(--dentapp-space-6); }
+.nav__enlace { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: var(--dentapp-space-3); color: var(--dentapp-ink); text-decoration: none; border-block-end: 3px solid transparent; }
+.nav__enlace.activo { border-block-end-color: var(--dentapp-primary); font-weight: 500; background: var(--dentapp-primary-container); }
+.cuenta dentapp-icon { margin-inline-end: var(--dentapp-space-2); }
+
 .brand span { font-weight: 400; color: var(--dentapp-primary); }
 
 main {

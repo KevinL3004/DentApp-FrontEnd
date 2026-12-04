@@ -23,6 +23,7 @@ Angular 22.3 standalone con signals (sin SSR), Angular Material 22.3 (tema M3), 
 ```bash
 npm ci
 npm start                          # http://localhost:8080 (único origen que permite el CORS del backend)
+# En local `public/config.json` apunta a la API en http://localhost:3001/api/v1 (el 3000 lo usa otro servicio de esta Mac)
 npm run lint -- --max-warnings=0   # igual que CI
 npm run test:ci                    # pruebas sin watch
 npm run build                      # dist/dentapp-web/browser
@@ -32,9 +33,23 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 ## Estructura
 - `src/app/core/`: configuración en tiempo de ejecución (`public/config.json` → `apiUrl`, validación fail-secure: fuera de localhost solo `https`) y servicio de health.
 - `src/app/shared/`: componentes reutilizables (`dentapp-state` para carga/error/vacío/éxito, iconos SVG).
-- `src/app/features/<pantalla>/`: una carpeta por pantalla (hoy solo `inicio`).
+- `src/app/core/auth/`: `AuthService` (estado en signals), `authInterceptor`, guards, `InactividadService`. `core/http/`: `Api` (cliente con la URL validada), errores de API → textos (`mensajeError`), timeout de 15 s. `core/usuarios`, `core/auditoria`: servicios de la API.
+- `src/app/shared/`: además `campo` (campo de formulario con etiqueta/error/mostrar contraseña), `aviso` (banner icono+texto), `dialogos/` (confirmar genérico, contraseña temporal, inactividad).
+- `src/app/features/<pantalla>/`: una carpeta por pantalla (`inicio`, `acceso`, `cuenta`, `administracion`, `sistema`).
 - `public/`: `config.json`, fuentes Roboto locales, favicon.
 - `docs/design/design-system.md`: sistema de diseño (tokens, layout, estados, accesibilidad). Síguelo en toda pantalla nueva.
+
+## Auth (módulo Auth y usuarios)
+- Access token **solo en memoria** (signal de `AuthService`); el refresh token va en cookie HttpOnly `dentapp_rt`. Nunca tokens, códigos ni claves en storage, consola ni URL. `localStorage` solo guarda `dentapp.dispositivoId` (UUID, no secreto).
+- `withCredentials: true` únicamente en `/auth/mfa/activacion`, `/auth/mfa/verificacion`, `/auth/refresh` y `/auth/logout` (el navegador no guarda la cookie entre orígenes sin él); el resto de llamadas no lo usa.
+- Interceptor: añade `Bearer` a la API; **solo** ante 401 `SESION_INVALIDA` renueva (single-flight por pestaña + `navigator.locks('dentapp-refresh')`; si otra pestaña ya renovó, reutiliza su token) y reintenta **una vez**. Nunca refresca en `/auth/login`, `/auth/mfa/*` ni `/auth/refresh`; un 401 `PASSWORD_ACTUAL_INCORRECTA`/`CODIGO_INVALIDO` jamás expulsa. 403 `CAMBIO_PASSWORD_REQUERIDO` → cambio obligatorio.
+- `BroadcastChannel('dentapp-auth')`: comparte el token renovado y propaga el cierre de sesión a las demás pestañas.
+- Arranque: `sesionGuard` restaura la sesión por cookie; red caída o 5xx va a `/sin-conexion` (no a login).
+- Rutas: públicas `/iniciar-sesion`, `/mfa/*`, `/sin-conexion`; `/cambiar-password-temporal` (única permitida con contraseña temporal); protegidas por `sesionGuard`: `/`, `/cuenta/*`; `/administracion/usuarios*` (DOCTOR, ENCARGADA); `/administracion/bitacora` (solo DOCTOR). Ocultar en el menú es comodidad: el API revalida.
+- `?volver=` solo con rutas internas conocidas (`rutaInternaSegura`). Textos de error: siempre por `mensajeError`, nunca el `mensaje` crudo del servidor.
+- Seguridad de despliegue: build sin scripts inline (`inlineCritical: false`), verificado con CSP estricta `script-src 'self'`; las cabeceras que debe poner el servidor (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, no-store en `index.html` y `config.json`) están en el README. Modo local = `npm start` en 8080.
+- Cierre de sesión: se limpia lo local primero y luego se revoca en el servidor; si falla por red/5xx, el login ofrece reintentar. El portapapeles con secretos se intenta vaciar a los 60 s.
+- Aviso de inactividad a los 28 min (cuenta regresiva de 2 min por tiempo real) y latido máximo cada 5 min; la actividad se comparte entre pestañas por `BroadcastChannel`.
 
 ## Reglas
 - **KISS**: la solución más simple que cumpla el requisito; reutiliza Angular Material antes de crear componentes propios.

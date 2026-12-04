@@ -25,17 +25,24 @@ npm run build        # producción -> dist/dentapp-web/browser
 ## Configuración de la API (en tiempo de ejecución)
 El mismo build sirve para cualquier entorno: la URL de la API se lee al arrancar de `config.json` (en `public/config.json`, publicado junto al build). No contiene secretos.
 ```json
-{ "apiUrl": "http://localhost:3000/api/v1" }
+{ "apiUrl": "http://localhost:3001/api/v1" }
 ```
 Para cambiarla edita `config.json` en el servidor estático sin recompilar. Regla fail-secure: si `apiUrl` no es `https` y la página no se sirve desde `localhost`/`127.0.0.1`, la app **no la usa** y muestra un error de configuración. En producción usa siempre `https`.
 
-## Servir el build en local
-El backend solo permite el origen `http://localhost:8080` (CORS), así que sirve el build en ese puerto:
-```bash
-npm run build
-cd dist/dentapp-web/browser && python3 -m http.server 8080 --bind 127.0.0.1
+## Modo local
+El backend solo permite el origen `http://localhost:8080` (CORS). **El modo local es `npm start`** (dev server en 8080, con fallback a `index.html` en rutas profundas y recarga en caliente). No sirvas el build con `python3 -m http.server`: no hace fallback y las rutas profundas (`/cuenta/sesiones`, `/administracion/usuarios`…) dan 404 al recargar. En un servidor real configura siempre el fallback a `index.html`.
+
+## Cabeceras del servidor en producción
+El build **no tiene scripts inline** (`inlineCritical: false` en `angular.json`, que evita el script de carga diferida de CSS): basta `script-src 'self'`, sin hashes ni nonces. El servidor que sirva la SPA debe enviar estas cabeceras:
 ```
-`http.server` no hace fallback a `index.html` en rutas profundas (hoy hay una sola ruta); en un servidor real configura el fallback a `index.html`.
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' <apiUrl>; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Cache-Control: no-store            # solo para index.html y config.json (los .js/.css llevan hash y pueden cachearse)
+```
+`<apiUrl>` es el origen de `config.json`. `'unsafe-inline'` en estilos es necesario por Angular Material. El API debe exponer `Retry-After` por CORS (ya lo hace).
 
 ## Estructura
 ```
