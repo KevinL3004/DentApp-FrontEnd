@@ -11,9 +11,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { map } from 'rxjs';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { Bloqueo, CitaEnChoque } from '../../../core/agenda/agenda.models';
 import { TIPOS_BLOQUEO, esTodoElDia, rangoConsulta } from '../../../core/agenda/bloqueo';
-import { mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
+import { CONFLICTO_VERSION, ejecutarOConflicto, esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { leerError } from '../../../core/http/api-error';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { Campo } from '../../../shared/campo/campo';
@@ -24,6 +25,7 @@ import { fechaConDia, fechaDeIsoLocal, hoyLocal, partesLocales, sumarDias } from
 import { formatoHora } from '../../../shared/util/horas';
 import { BloqueoDialogo, DatosBloqueoDialogo, ResultadoBloqueoDialogo } from './bloqueo-dialogo';
 import { CitasAfectadas } from './citas-afectadas';
+import { TEXTO_CONFLICTO_VERSION } from './textos-agenda';
 
 const NO_EXISTE = 'Ese bloqueo ya no existe.';
 
@@ -143,6 +145,7 @@ export class Bloqueos {
   protected readonly lista = signal<Bloqueo[]>([]);
   protected readonly choque = signal<CitaEnChoque[] | null>(null);
   private peticion = 0;
+  private readonly intencion = new Intencion();
 
   protected readonly activos = computed(() => (this.store.config()?.doctores ?? []).filter((d) => d.activo));
   protected readonly filas = computed(() => {
@@ -218,6 +221,7 @@ export class Bloqueos {
       .open<BloqueoDialogo, DatosBloqueoDialogo, ResultadoBloqueoDialogo>(BloqueoDialogo, {
         ...config,
         autoFocus: 'first-tabbable',
+        disableClose: true,
         restoreFocus: false,
         data: { bloqueo: b, doctores: this.store.config()?.doctores ?? [] },
       })
@@ -231,12 +235,16 @@ export class Bloqueos {
 
   protected async revalidar(b: Bloqueo): Promise<void> {
     try {
-      await this.agenda.revalidarBloqueo(b.id);
+      await this.agenda.revalidarBloqueo(b.id, this.intencion.para(JSON.stringify({ revalidar: b.id, v: b.version })).opId);
+      this.intencion.concluir();
       this.snack.open('Listo, el bloqueo ya no choca con citas.', undefined, { duration: 5000 });
       await this.cargar();
     } catch (e) {
       const err = leerError(e);
-      if (err.status === 409 && err.codigo === 'BLOQUEO_CON_CITAS') {
+      if (esConflictoVersion(e)) {
+        await this.cargar();
+        this.snack.open(TEXTO_CONFLICTO_VERSION, 'Cerrar');
+      } else if (err.status === 409 && err.codigo === 'BLOQUEO_CON_CITAS') {
         const citas = (err.detalle as { citas?: CitaEnChoque[] } | undefined)?.citas;
         this.choque.set(Array.isArray(citas) ? citas : []);
       } else this.snack.open(mensajeErrorAgenda(e, { noEncontrado: NO_EXISTE }), 'Cerrar');
@@ -255,13 +263,21 @@ export class Bloqueos {
           cuerpo: 'Los espacios de ese horario volverán a estar libres.',
           accion: 'Eliminar',
           destructiva: true,
-          ejecutar: async () => (await this.agenda.eliminarBloqueo(b.id, b.version), true),
+          ejecutar: () =>
+            ejecutarOConflicto(
+              async () => (await this.agenda.eliminarBloqueo(b.id, b.version, this.intencion.para(JSON.stringify({ eliminar: b.id, v: b.version })).opId), true as const),
+              () => this.cargar(),
+            ),
           mensajeError: (e: unknown) => mensajeErrorAgenda(e, { noEncontrado: NO_EXISTE }),
         },
       })
       .afterClosed()
-      .subscribe(async (ok?: boolean) => {
-        if (ok) {
+      .subscribe(async (ok?: boolean | typeof CONFLICTO_VERSION) => {
+        if (ok === CONFLICTO_VERSION) {
+          this.snack.open(TEXTO_CONFLICTO_VERSION, 'Cerrar');
+          this.foco();
+        } else if (ok) {
+          this.intencion.concluir();
           this.snack.open('Bloqueo eliminado.', undefined, { duration: 5000 });
           await this.cargar();
           this.foco();

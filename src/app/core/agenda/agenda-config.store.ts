@@ -36,6 +36,8 @@ export class AgendaConfigStore {
       const c = await this.agenda.configuracion();
       if (n !== this.peticion) return true;
       this.config.set(c);
+      this.sinAcceso.set(false);
+      this.error.set('');
       this.estado.set('listo');
       return true;
     } catch (e) {

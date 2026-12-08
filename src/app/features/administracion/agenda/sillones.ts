@@ -5,15 +5,17 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { CitaAfectada, Sillon } from '../../../core/agenda/agenda.models';
-import { mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
+import { CONFLICTO_VERSION, ejecutarOConflicto, esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { Campo } from '../../../shared/campo/campo';
 import { Confirmar } from '../../../shared/dialogos/confirmar';
 import { Icon } from '../../../shared/state/icon';
 import { CitasAfectadas } from './citas-afectadas';
-import { NombreDialogo, claveNombre } from './nombre-dialogo';
-import { ConCambios } from './sin-guardar.guard';
+import { NombreDialogo, ResultadoNombre, claveNombre } from './nombre-dialogo';
+import { ConCambios, protegerSalida } from './sin-guardar.guard';
+import { TEXTO_CONFLICTO_VERSION, TEXTO_GUARDADO_SIN_ACTUALIZAR } from './textos-agenda';
 
 const DUPLICADO = 'Ya existe un sillón con ese nombre. Usa otro nombre.';
 const CTX = { duplicado: DUPLICADO, noEncontrado: 'No encontramos este sillón.' };
@@ -95,6 +97,11 @@ export class Sillones implements ConCambios {
   protected readonly error = signal('');
   protected readonly afectadas = signal<CitaAfectada[]>([]);
   protected readonly sillones = computed(() => this.store.config()?.sillones ?? []);
+  private readonly intencion = new Intencion();
+
+  constructor() {
+    protegerSalida(() => this.hayCambios());
+  }
 
   hayCambios(): boolean {
     return this.nuevo.value.trim() !== '';
@@ -118,16 +125,26 @@ export class Sillones implements ConCambios {
     }
     this.enCurso.set(true);
     try {
-      await this.agenda.crearSillon(nombre);
+      await this.agenda.crearSillon(nombre, this.intencion.para(JSON.stringify({ crear: nombre })).opId);
+      this.intencion.concluir();
       this.nuevo.reset('');
       this.snack.open('Sillón agregado.', undefined, { duration: 5000 });
-      await this.store.recargar();
+      await this.refrescar();
       this.enfocarCampo();
     } catch (e) {
       this.error.set(mensajeErrorAgenda(e, CTX));
     } finally {
       this.enCurso.set(false);
     }
+  }
+
+  /** Refresca la lista; si falla avisa que lo guardado no se ve todavía. */
+  private async refrescar(): Promise<void> {
+    if (!(await this.store.recargar())) this.snack.open(TEXTO_GUARDADO_SIN_ACTUALIZAR, 'Cerrar');
+  }
+
+  private avisarConflicto(): void {
+    this.snack.open(TEXTO_CONFLICTO_VERSION, 'Cerrar');
   }
 
   private enfocarCampo(): void {
@@ -150,14 +167,20 @@ export class Sillones implements ConCambios {
           accion: 'Guardar nombre',
           textoDuplicado: DUPLICADO,
           esDuplicado: (n: string) => this.existe(n),
-          guardar: (n: string) => this.agenda.renombrarSillon(s.id, n, s.version),
+          guardar: (n: string) =>
+            ejecutarOConflicto(
+              () => this.agenda.renombrarSillon(s.id, n, s.version, this.intencion.para(JSON.stringify({ renombrar: s.id, n, v: s.version })).opId),
+              () => this.store.recargar(),
+            ),
         },
       })
       .afterClosed()
-      .subscribe(async (ok?: boolean) => {
-        if (ok) {
+      .subscribe(async (r?: ResultadoNombre) => {
+        if (r === CONFLICTO_VERSION) this.avisarConflicto();
+        else if (r) {
+          this.intencion.concluir();
           this.snack.open('Nombre guardado.', undefined, { duration: 5000 });
-          await this.store.recargar();
+          await this.refrescar();
         }
         this.volverAFila(s.id, 'renombrar');
       });
@@ -174,16 +197,22 @@ export class Sillones implements ConCambios {
           cuerpo: 'Ya no se podrá elegir en citas nuevas. Las citas que ya lo tienen lo conservan.',
           accion: 'Desactivar',
           destructiva: true,
-          ejecutar: () => this.agenda.cambiarEstadoSillon(s.id, false, s.version),
+          ejecutar: () =>
+            ejecutarOConflicto(
+              () => this.agenda.cambiarEstadoSillon(s.id, false, s.version, this.intencion.para(JSON.stringify({ desactivar: s.id, v: s.version })).opId),
+              () => this.store.recargar(),
+            ),
           mensajeError: (e: unknown) => mensajeErrorAgenda(e, CTX),
         },
       })
       .afterClosed()
-      .subscribe(async (citas?: CitaAfectada[]) => {
-        if (citas !== undefined) {
+      .subscribe(async (citas?: CitaAfectada[] | typeof CONFLICTO_VERSION) => {
+        if (citas === CONFLICTO_VERSION) this.avisarConflicto();
+        else if (citas !== undefined) {
+          this.intencion.concluir();
           this.afectadas.set(citas);
           if (citas.length === 0) this.snack.open('Sillón desactivado.', undefined, { duration: 5000 });
-          await this.store.recargar();
+          await this.refrescar();
         }
         this.volverAFila(s.id, 'estado');
       });
@@ -192,12 +221,16 @@ export class Sillones implements ConCambios {
   protected async reactivar(s: Sillon): Promise<void> {
     this.error.set('');
     try {
-      await this.agenda.cambiarEstadoSillon(s.id, true, s.version);
+      await this.agenda.cambiarEstadoSillon(s.id, true, s.version, this.intencion.para(JSON.stringify({ reactivar: s.id, v: s.version })).opId);
+      this.intencion.concluir();
       this.afectadas.set([]);
       this.snack.open('Sillón reactivado.', undefined, { duration: 5000 });
-      await this.store.recargar();
+      await this.refrescar();
     } catch (e) {
-      this.error.set(mensajeErrorAgenda(e, CTX));
+      if (esConflictoVersion(e)) {
+        await this.store.recargar();
+        this.avisarConflicto();
+      } else this.error.set(mensajeErrorAgenda(e, CTX));
     }
     this.volverAFila(s.id, 'estado');
   }

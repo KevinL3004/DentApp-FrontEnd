@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { HorarioClinica } from './horario-clinica';
-import { dias, proveedores, storeFalso } from './pruebas-util';
+import { dias, proveedores, storeFalso } from '../../../../testing/agenda';
 
 describe('HorarioClinica', () => {
   const servicio = { guardarHorarioClinica: vi.fn() };
@@ -46,7 +47,7 @@ describe('HorarioClinica', () => {
     guardar(f);
     await f.whenStable();
     f.detectChanges();
-    expect(servicio.guardarHorarioClinica).toHaveBeenCalledWith(dias(), 7);
+    expect(servicio.guardarHorarioClinica).toHaveBeenCalledWith(dias(), 7, expect.any(String));
     expect(store.recargar).toHaveBeenCalled();
     expect(texto(f)).toContain('Hay 1 cita que quedó fuera del nuevo horario');
     expect(texto(f)).toContain('Dra. Ana');
@@ -81,5 +82,50 @@ describe('HorarioClinica', () => {
     (f.nativeElement as HTMLElement).querySelector<HTMLElement>('mat-slide-toggle button')!.click();
     f.detectChanges();
     expect(f.componentInstance.hayCambios()).toBe(true);
+  });
+
+  it('I1: reintento tras timeout reutiliza el opId; si se edita el horario, usa otro', async () => {
+    servicio.guardarHorarioClinica.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue({ citasFueraDeHorario: [] });
+    const f = await crear();
+    guardar(f);
+    await f.whenStable();
+    guardar(f);
+    await f.whenStable();
+    expect(servicio.guardarHorarioClinica.mock.calls[1][2]).toBe(servicio.guardarHorarioClinica.mock.calls[0][2]);
+    (f.nativeElement as HTMLElement).querySelector<HTMLElement>('mat-slide-toggle button')!.click();
+    f.detectChanges();
+    guardar(f);
+    await f.whenStable();
+    expect(servicio.guardarHorarioClinica.mock.calls[2][2]).not.toBe(servicio.guardarHorarioClinica.mock.calls[0][2]);
+  });
+
+  it('M1: si recargar falla tras guardar, avisa y no repinta el editor con datos viejos', async () => {
+    servicio.guardarHorarioClinica.mockResolvedValue({ citasFueraDeHorario: [] });
+    store.recargar.mockResolvedValue(false);
+    const f = await crear();
+    (f.nativeElement as HTMLElement).querySelector<HTMLElement>('mat-slide-toggle button')!.click();
+    f.detectChanges();
+    guardar(f);
+    await f.whenStable();
+    f.detectChanges();
+    expect(texto(f)).toContain('Guardado, pero no se pudo actualizar la lista.');
+    expect(f.componentInstance.hayCambios()).toBe(false);
+    expect(f.nativeElement.querySelectorAll('mat-slide-toggle')[0].classList.contains('mat-mdc-slide-toggle-checked')).toBe(false);
+  });
+
+  it('M4: «Pausa desde» y «Pausa hasta» apuntan al mismo mensaje de error con aria-describedby', async () => {
+    store.config.update((c) => ({ ...c!, horarioClinica: { ...c!.horarioClinica, dias: dias({ pausaInicio: 780, pausaFin: 720 }) } }));
+    const f = await crear();
+    guardar(f);
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r));
+    f.detectChanges();
+    const fila = (f.nativeElement as HTMLElement).querySelector('tbody tr')!;
+    const selects = Array.from(fila.querySelectorAll('mat-select'));
+    expect(selects).toHaveLength(4);
+    const id = fila.querySelector('.error-campo')!.id;
+    expect(id).toBe('err-1-pausa');
+    expect(selects[2].getAttribute('aria-describedby')).toContain(id);
+    expect(selects[3].getAttribute('aria-describedby')).toContain(id);
   });
 });

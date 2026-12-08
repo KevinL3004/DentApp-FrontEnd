@@ -1,19 +1,21 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatButtonToggleGroup, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { EntradaCatalogo, TipoCatalogo } from '../../../core/agenda/agenda.models';
-import { mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
+import { CONFLICTO_VERSION, ejecutarOConflicto, esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { Campo } from '../../../shared/campo/campo';
 import { Confirmar } from '../../../shared/dialogos/confirmar';
 import { Icon } from '../../../shared/state/icon';
-import { NombreDialogo, claveNombre } from './nombre-dialogo';
-import { ConCambios } from './sin-guardar.guard';
+import { NombreDialogo, ResultadoNombre, claveNombre } from './nombre-dialogo';
+import { ConCambios, confirmarSalirSinGuardar, protegerSalida } from './sin-guardar.guard';
+import { TEXTO_CONFLICTO_VERSION, TEXTO_GUARDADO_SIN_ACTUALIZAR } from './textos-agenda';
 
 const DUPLICADO = 'Ya existe una opción con ese nombre.';
 const CTX = { duplicado: DUPLICADO, noEncontrado: 'No encontramos esa opción.' };
@@ -99,6 +101,8 @@ export class Catalogos implements ConCambios {
   private readonly dialogo = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly campo = viewChild('campo', { read: ElementRef });
+  private readonly grupo = viewChild(MatButtonToggleGroup);
+  private readonly intencion = new Intencion();
 
   protected readonly duplicado = DUPLICADO;
   protected readonly tipo = signal<TipoCatalogo>('ORIGEN_PACIENTE');
@@ -114,11 +118,20 @@ export class Catalogos implements ConCambios {
   protected readonly otro = computed(() => this.todas().find((e) => e.pideTexto) ?? null);
   protected readonly movibles = computed(() => this.todas().filter((e) => !e.pideTexto));
 
+  constructor() {
+    protegerSalida(() => this.hayCambios());
+  }
+
   hayCambios(): boolean {
     return this.nuevo.value.trim() !== '';
   }
 
-  protected elegir(t: TipoCatalogo): void {
+  protected async elegir(t: TipoCatalogo): Promise<void> {
+    if (this.hayCambios() && !(await confirmarSalirSinGuardar(this.dialogo))) {
+      const g = this.grupo();
+      if (g) g.value = this.tipo();
+      return;
+    }
     this.tipo.set(t);
     this.nuevo.reset('');
     this.error.set('');
@@ -127,6 +140,15 @@ export class Catalogos implements ConCambios {
   private existe(nombre: string): boolean {
     const k = claveNombre(nombre);
     return this.todas().some((e) => claveNombre(e.nombre) === k);
+  }
+
+  /** Refresca la lista; si falla avisa que lo guardado no se ve todavía. */
+  private async refrescar(): Promise<void> {
+    if (!(await this.store.recargar())) this.snack.open(TEXTO_GUARDADO_SIN_ACTUALIZAR, 'Cerrar');
+  }
+
+  private avisarConflicto(): void {
+    this.snack.open(TEXTO_CONFLICTO_VERSION, 'Cerrar');
   }
 
   private foco(id: string): void {
@@ -147,10 +169,11 @@ export class Catalogos implements ConCambios {
     }
     this.enCurso.set(true);
     try {
-      await this.agenda.crearEntrada(this.tipo(), nombre);
+      await this.agenda.crearEntrada(this.tipo(), nombre, this.intencion.para(JSON.stringify({ crear: nombre, t: this.tipo() })).opId);
+      this.intencion.concluir();
       this.nuevo.reset('');
       this.snack.open('Opción agregada.', undefined, { duration: 5000 });
-      await this.store.recargar();
+      await this.refrescar();
       enfocar();
     } catch (e) {
       this.error.set(mensajeErrorAgenda(e, CTX));
@@ -171,13 +194,15 @@ export class Catalogos implements ConCambios {
     this.enCurso.set(true);
     this.error.set('');
     try {
-      await this.agenda.ordenarCatalogo(this.tipo(), orden);
-      await this.store.recargar();
+      await this.agenda.ordenarCatalogo(this.tipo(), orden, this.intencion.para(JSON.stringify({ orden, t: this.tipo() })).opId);
+      this.intencion.concluir();
+      await this.refrescar();
       this.anuncio.set(`«${e.nombre}» ahora está en la posición ${j + 1} de ${lista.length}.`);
       this.snack.open('Orden guardado.', undefined, { duration: 5000 });
     } catch (err) {
-      this.error.set(mensajeErrorAgenda(err, CTX));
       await this.store.recargar();
+      if (esConflictoVersion(err)) this.avisarConflicto();
+      else this.error.set(mensajeErrorAgenda(err, CTX));
     } finally {
       this.enCurso.set(false);
     }
@@ -200,14 +225,20 @@ export class Catalogos implements ConCambios {
           accion: 'Guardar nombre',
           textoDuplicado: DUPLICADO,
           esDuplicado: (n: string) => this.existe(n),
-          guardar: (n: string) => this.agenda.editarEntrada(e.id, { nombre: n }, e.version),
+          guardar: (n: string) =>
+            ejecutarOConflicto(
+              () => this.agenda.editarEntrada(e.id, { nombre: n }, e.version, this.intencion.para(JSON.stringify({ renombrar: e.id, n, v: e.version })).opId),
+              () => this.store.recargar(),
+            ),
         },
       })
       .afterClosed()
-      .subscribe(async (ok?: boolean) => {
-        if (ok) {
+      .subscribe(async (r?: ResultadoNombre) => {
+        if (r === CONFLICTO_VERSION) this.avisarConflicto();
+        else if (r) {
+          this.intencion.concluir();
           this.snack.open('Nombre guardado.', undefined, { duration: 5000 });
-          await this.store.recargar();
+          await this.refrescar();
         }
         this.foco(`renombrar-${e.id}`);
       });
@@ -224,15 +255,21 @@ export class Catalogos implements ConCambios {
           cuerpo: DESACTIVAR[this.tipo()],
           accion: 'Desactivar',
           destructiva: true,
-          ejecutar: async () => (await this.agenda.editarEntrada(e.id, { activo: false }, e.version), true),
+          ejecutar: () =>
+            ejecutarOConflicto(
+              async () => (await this.agenda.editarEntrada(e.id, { activo: false }, e.version, this.intencion.para(JSON.stringify({ desactivar: e.id, v: e.version })).opId), true as const),
+              () => this.store.recargar(),
+            ),
           mensajeError: (x: unknown) => mensajeErrorAgenda(x, CTX),
         },
       })
       .afterClosed()
-      .subscribe(async (ok?: boolean) => {
-        if (ok) {
+      .subscribe(async (r?: boolean | typeof CONFLICTO_VERSION) => {
+        if (r === CONFLICTO_VERSION) this.avisarConflicto();
+        else if (r) {
+          this.intencion.concluir();
           this.snack.open('Opción desactivada.', undefined, { duration: 5000 });
-          await this.store.recargar();
+          await this.refrescar();
         }
         this.foco(`estado-${e.id}`);
       });
@@ -241,11 +278,15 @@ export class Catalogos implements ConCambios {
   protected async activar(e: EntradaCatalogo): Promise<void> {
     this.error.set('');
     try {
-      await this.agenda.editarEntrada(e.id, { activo: true }, e.version);
+      await this.agenda.editarEntrada(e.id, { activo: true }, e.version, this.intencion.para(JSON.stringify({ activar: e.id, v: e.version })).opId);
+      this.intencion.concluir();
       this.snack.open('Opción activada.', undefined, { duration: 5000 });
-      await this.store.recargar();
+      await this.refrescar();
     } catch (err) {
-      this.error.set(mensajeErrorAgenda(err, CTX));
+      if (esConflictoVersion(err)) {
+        await this.store.recargar();
+        this.avisarConflicto();
+      } else this.error.set(mensajeErrorAgenda(err, CTX));
     }
     this.foco(`estado-${e.id}`);
   }

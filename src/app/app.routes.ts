@@ -7,7 +7,6 @@ import {
   soloConPasswordTemporalGuard,
   soloVisitanteGuard,
 } from './core/auth/auth.guards';
-
 import { sinGuardarGuard } from './features/administracion/agenda/sin-guardar.guard';
 
 const GESTORES = ['DOCTOR', 'ASISTENTE_ENCARGADA'] as const;

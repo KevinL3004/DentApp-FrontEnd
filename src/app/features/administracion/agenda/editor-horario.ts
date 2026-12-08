@@ -59,7 +59,7 @@ type Campo = 'apertura' | 'cierre' | 'pausaInicio' | 'pausaFin';
               <td>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" [class.invalido]="!!errores()[d.dia]?.apertura">
                   <mat-label>Abre</mat-label>
-                  <mat-select [value]="d.apertura" [aria-describedby]="errores()[d.dia]?.apertura ? 'err-' + d.dia + '-apertura'  : ''" (focus)="activar(d.dia + '-apertura')" (selectionChange)="poner(i, 'apertura', $event.value)">
+                  <mat-select [value]="d.apertura" [aria-describedby]="errores()[d.dia]?.apertura ? 'err-' + d.dia + '-apertura' : ''" (focus)="activar(d.dia + '-apertura')" (selectionChange)="poner(i, 'apertura', $event.value)">
                     @for (o of opcionesDe(d.dia + '-apertura', d.apertura); track o.valor) { <mat-option [value]="o.valor">{{ o.texto }}</mat-option> }
                   </mat-select>
                   @if (errores()[d.dia]?.apertura) { <p class="error-campo" [id]="'err-' + d.dia + '-apertura'"><dentapp-icon name="error" /> {{ errores()[d.dia]?.apertura }}</p> }
@@ -68,7 +68,7 @@ type Campo = 'apertura' | 'cierre' | 'pausaInicio' | 'pausaFin';
               <td>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" [class.invalido]="!!errores()[d.dia]?.cierre">
                   <mat-label>Cierra</mat-label>
-                  <mat-select [value]="d.cierre" [aria-describedby]="errores()[d.dia]?.cierre ? 'err-' + d.dia + '-cierre'  : ''" (focus)="activar(d.dia + '-cierre')" (selectionChange)="poner(i, 'cierre', $event.value)">
+                  <mat-select [value]="d.cierre" [aria-describedby]="errores()[d.dia]?.cierre ? 'err-' + d.dia + '-cierre' : ''" (focus)="activar(d.dia + '-cierre')" (selectionChange)="poner(i, 'cierre', $event.value)">
                     @for (o of opcionesDe(d.dia + '-cierre', d.cierre); track o.valor) { <mat-option [value]="o.valor">{{ o.texto }}</mat-option> }
                   </mat-select>
                   @if (errores()[d.dia]?.cierre) { <p class="error-campo" [id]="'err-' + d.dia + '-cierre'"><dentapp-icon name="error" /> {{ errores()[d.dia]?.cierre }}</p> }
@@ -81,7 +81,7 @@ type Campo = 'apertura' | 'cierre' | 'pausaInicio' | 'pausaFin';
                 <td>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic" [class.invalido]="!!errores()[d.dia]?.pausa">
                     <mat-label>Pausa desde</mat-label>
-                    <mat-select [value]="d.pausaInicio" [aria-describedby]="errores()[d.dia]?.pausa ? 'err-' + d.dia + '-pausa'  : ''" (focus)="activar(d.dia + '-pausaInicio')" (selectionChange)="poner(i, 'pausaInicio', $event.value)">
+                    <mat-select [value]="d.pausaInicio" [aria-describedby]="errores()[d.dia]?.pausa ? 'err-' + d.dia + '-pausa' : ''" (focus)="activar(d.dia + '-pausaInicio')" (selectionChange)="poner(i, 'pausaInicio', $event.value)">
                       @for (o of opcionesDe(d.dia + '-pausaInicio', d.pausaInicio); track o.valor) { <mat-option [value]="o.valor">{{ o.texto }}</mat-option> }
                     </mat-select>
                     @if (errores()[d.dia]?.pausa) { <p class="error-campo" [id]="'err-' + d.dia + '-pausa'"><dentapp-icon name="error" /> {{ errores()[d.dia]?.pausa }}</p> }
@@ -90,7 +90,7 @@ type Campo = 'apertura' | 'cierre' | 'pausaInicio' | 'pausaFin';
                 <td>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic" [class.invalido]="!!errores()[d.dia]?.pausa">
                     <mat-label>Pausa hasta</mat-label>
-                    <mat-select [value]="d.pausaFin" [aria-describedby]="errores()[d.dia]?.pausa ? 'err-' + d.dia + '-pausa'  : ''" (focus)="activar(d.dia + '-pausaFin')" (selectionChange)="poner(i, 'pausaFin', $event.value)">
+                    <mat-select [value]="d.pausaFin" [aria-describedby]="errores()[d.dia]?.pausa ? 'err-' + d.dia + '-pausa' : ''" (focus)="activar(d.dia + '-pausaFin')" (selectionChange)="poner(i, 'pausaFin', $event.value)">
                       @for (o of opcionesDe(d.dia + '-pausaFin', d.pausaFin); track o.valor) { <mat-option [value]="o.valor">{{ o.texto }}</mat-option> }
                     </mat-select>
                   </mat-form-field>

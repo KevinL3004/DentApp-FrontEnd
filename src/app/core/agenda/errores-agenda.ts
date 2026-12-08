@@ -39,3 +39,21 @@ export function mensajeErrorAgenda(e: unknown, contexto: ContextoError = {}): st
   if (err.codigo && POR_CODIGO[err.codigo]) return POR_CODIGO[err.codigo];
   return mensajeError(e);
 }
+
+/** Resultado de una acción puntual que chocó con otra edición (409 `VERSION_DESACTUALIZADA`). */
+export const CONFLICTO_VERSION = 'CONFLICTO_VERSION' as const;
+
+/**
+ * Ejecuta una acción puntual (desactivar, eliminar, renombrar…). Si otra persona cambió el recurso,
+ * refresca los datos con `alConflicto` y devuelve `CONFLICTO_VERSION` para que el diálogo se cierre y
+ * la pantalla avise; cualquier otro error se propaga para mostrarse en el diálogo.
+ */
+export async function ejecutarOConflicto<T>(accion: () => Promise<T>, alConflicto: () => Promise<unknown>): Promise<T | typeof CONFLICTO_VERSION> {
+  try {
+    return await accion();
+  } catch (e) {
+    if (!esConflictoVersion(e)) throw e;
+    await alConflicto();
+    return CONFLICTO_VERSION;
+  }
+}

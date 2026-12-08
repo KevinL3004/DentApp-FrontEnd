@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { Campo } from '../../../shared/campo/campo';
-import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
+import { CONFLICTO_VERSION, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 
 export interface DatosNombre {
   titulo: string;
@@ -15,6 +15,7 @@ export interface DatosNombre {
   textoDuplicado: string;
   /** Compara sin distinguir mayúsculas ni tildes (lo decide la pantalla). */
   esDuplicado: (nombre: string) => boolean;
+  /** Debe devolver `CONFLICTO_VERSION` si otra persona cambió el recurso (ver `ejecutarOConflicto`). */
   guardar: (nombre: string) => Promise<unknown>;
 }
 
@@ -22,6 +23,9 @@ export interface DatosNombre {
 export function claveNombre(n: string): string {
   return n.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
+
+/** `true` = guardado; `CONFLICTO_VERSION` = otra persona lo cambió (la pantalla recarga y avisa). */
+export type ResultadoNombre = true | typeof CONFLICTO_VERSION;
 
 /** Diálogo «Renombrar»: un campo de nombre con validación y errores del API. Cierra con `true` al guardar. */
 @Component({
@@ -43,7 +47,7 @@ export function claveNombre(n: string): string {
 })
 export class NombreDialogo {
   protected readonly datos = inject<DatosNombre>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<NombreDialogo, boolean>>(MatDialogRef);
+  private readonly ref = inject<MatDialogRef<NombreDialogo, ResultadoNombre>>(MatDialogRef);
   protected readonly nombre = new FormControl(this.datos.valor, { nonNullable: true, validators: [Validators.required, Validators.maxLength(this.datos.maximo)] });
   protected readonly enCurso = signal(false);
   protected readonly error = signal('');
@@ -61,10 +65,10 @@ export class NombreDialogo {
     this.enCurso.set(true);
     this.error.set('');
     try {
-      await this.datos.guardar(valor);
-      this.ref.close(true);
+      const r = await this.datos.guardar(valor);
+      this.ref.close(r === CONFLICTO_VERSION ? CONFLICTO_VERSION : true);
     } catch (e) {
-      this.error.set(esConflictoVersion(e) ? mensajeErrorAgenda(e) : mensajeErrorAgenda(e, { duplicado: this.datos.textoDuplicado }));
+      this.error.set(mensajeErrorAgenda(e, { duplicado: this.datos.textoDuplicado }));
       this.enCurso.set(false);
     }
   }

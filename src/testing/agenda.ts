@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
-import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
-import { AgendaService } from '../../../core/agenda/agenda.service';
-import { ConfiguracionAgenda } from '../../../core/agenda/agenda.models';
+import { AgendaConfigStore } from '../app/core/agenda/agenda-config.store';
+import { AgendaService } from '../app/core/agenda/agenda.service';
+import { ConfiguracionAgenda } from '../app/core/agenda/agenda.models';
 
 export const dias = (extra: object = {}) => [
   ...[1, 2, 3, 4, 5].map((dia) => ({ dia, abierto: true, apertura: 480, cierre: 1020, pausaInicio: 720, pausaFin: 780, ...extra })),

@@ -5,19 +5,19 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule, MatSelectChange } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { CitaAfectada } from '../../../core/agenda/agenda.models';
-import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
+import { CONFLICTO_VERSION, ejecutarOConflicto, esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { DiaEditable, aApi, aEditable, validarHorario } from '../../../core/agenda/horario';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { Confirmar } from '../../../shared/dialogos/confirmar';
 import { AvisoVersion } from './aviso-version';
 import { CitasAfectadas } from './citas-afectadas';
 import { EditorHorario } from './editor-horario';
-import { ConCambios } from './sin-guardar.guard';
-import { NOTA_SINCRONIZACION } from './textos-agenda';
+import { ConCambios, confirmarSalirSinGuardar, protegerSalida } from './sin-guardar.guard';
+import { NOTA_SINCRONIZACION, TEXTO_CONFLICTO_VERSION, TEXTO_GUARDADO_SIN_ACTUALIZAR } from './textos-agenda';
 
 const NO_ENCONTRADO = { noEncontrado: 'No encontramos a este doctor.' };
 
@@ -56,6 +56,7 @@ const NO_ENCONTRADO = { noEncontrado: 'No encontramos a este doctor.' };
         } @else {
           @if (conflicto()) { <dentapp-aviso-version (recargar)="cargarNuevos()" /> }
           @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
+          @if (sinActualizar()) { <dentapp-aviso kind="warning" rol="status">{{ textoSinActualizar }}</dentapp-aviso> }
 
           @if (!editando()) {
             <div class="tarjeta">
@@ -107,6 +108,9 @@ export class HorarioDoctores implements ConCambios {
   protected readonly error = signal('');
   protected readonly conflicto = signal(false);
   protected readonly afectadas = signal<CitaAfectada[]>([]);
+  protected readonly sinActualizar = signal(false);
+  protected readonly textoSinActualizar = TEXTO_GUARDADO_SIN_ACTUALIZAR;
+  private readonly intencion = new Intencion();
   private original = '';
 
   protected readonly activos = computed(() => (this.store.config()?.doctores ?? []).filter((d) => d.activo));
@@ -115,6 +119,10 @@ export class HorarioDoctores implements ConCambios {
   protected readonly editando = computed(() => !!this.propio() || this.definiendo());
   protected readonly validacion = computed(() => validarHorario(this.dias()));
   protected readonly errores = computed(() => (this.intentado() ? this.validacion().errores : {}));
+
+  constructor() {
+    protegerSalida(() => this.hayCambios());
+  }
 
   hayCambios(): boolean {
     return this.editando() && JSON.stringify(this.dias()) !== this.original;
@@ -128,10 +136,11 @@ export class HorarioDoctores implements ConCambios {
     this.intentado.set(false);
     this.conflicto.set(false);
     this.error.set('');
+    this.sinActualizar.set(false);
   }
 
   protected async alElegir(ev: MatSelectChange): Promise<void> {
-    if (this.hayCambios() && !(await this.confirmarSalida())) {
+    if (this.hayCambios() && !(await confirmarSalirSinGuardar(this.dialogo))) {
       ev.source.value = this.doctorId();
       return;
     }
@@ -139,14 +148,6 @@ export class HorarioDoctores implements ConCambios {
     this.definiendo.set(false);
     this.afectadas.set([]);
     this.cargarEditor();
-  }
-
-  private async confirmarSalida(): Promise<boolean> {
-    const ref = this.dialogo.open(Confirmar, {
-      maxWidth: '480px',
-      data: { titulo: '¿Salir sin guardar?', cuerpo: 'Tienes cambios sin guardar.', accion: 'Salir sin guardar', cancelar: 'Seguir editando', ejecutar: async () => true },
-    });
-    return (await firstValueFrom(ref.afterClosed())) === true;
   }
 
   protected definir(): void {
@@ -173,12 +174,21 @@ export class HorarioDoctores implements ConCambios {
     }
     this.enCurso.set(true);
     try {
-      const r = await this.agenda.guardarHorarioDoctor(id, aApi(this.dias()), this.propio()?.version);
+      const cuerpo = aApi(this.dias());
+      const version = this.propio()?.version;
+      const { opId } = this.intencion.para(JSON.stringify({ id, cuerpo, version }));
+      const r = await this.agenda.guardarHorarioDoctor(id, cuerpo, version, opId);
+      this.intencion.concluir();
       this.afectadas.set(r.citasFueraDeHorario ?? []);
       this.snack.open(`Horario de ${this.nombre()} guardado.`, undefined, { duration: 5000 });
-      await this.store.recargar();
-      this.definiendo.set(false);
-      this.cargarEditor();
+      if (await this.store.recargar()) {
+        this.definiendo.set(false);
+        this.cargarEditor();
+      } else {
+        this.original = JSON.stringify(this.dias());
+        this.intentado.set(false);
+        this.sinActualizar.set(true);
+      }
     } catch (e) {
       if (esConflictoVersion(e)) this.conflicto.set(true);
       else this.error.set(mensajeErrorAgenda(e, NO_ENCONTRADO));
@@ -199,18 +209,30 @@ export class HorarioDoctores implements ConCambios {
           titulo: '¿Usar el horario de la clínica?',
           cuerpo: `${nombre} dejará de tener un horario propio. Las citas que ya tiene no se mueven.`,
           accion: 'Usar el de la clínica',
-          ejecutar: () => this.agenda.quitarHorarioDoctor(id, version),
+          ejecutar: () =>
+            ejecutarOConflicto(
+              () => this.agenda.quitarHorarioDoctor(id, version, this.intencion.para(JSON.stringify({ quitar: id, version })).opId),
+              () => this.store.recargar(),
+            ),
           mensajeError: (e: unknown) => mensajeErrorAgenda(e, NO_ENCONTRADO),
         },
       })
       .afterClosed()
-      .subscribe(async (r?: { citasFueraDeHorario?: CitaAfectada[] }) => {
+      .subscribe(async (r?: { citasFueraDeHorario?: CitaAfectada[] } | typeof CONFLICTO_VERSION) => {
         if (r === undefined) return;
+        if (r === CONFLICTO_VERSION) {
+          this.snack.open(TEXTO_CONFLICTO_VERSION, 'Cerrar');
+          this.definiendo.set(false);
+          this.cargarEditor();
+          return;
+        }
+        this.intencion.concluir();
         this.afectadas.set(r.citasFueraDeHorario ?? []);
         this.snack.open(`Ahora ${nombre} usa el horario de la clínica.`, undefined, { duration: 5000 });
-        await this.store.recargar();
-        this.definiendo.set(false);
-        this.cargarEditor();
+        if (await this.store.recargar()) {
+          this.definiendo.set(false);
+          this.cargarEditor();
+        } else this.sinActualizar.set(true);
       });
   }
 }

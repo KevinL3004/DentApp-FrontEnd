@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { Bloqueo, CitaEnChoque, DoctorAgenda } from '../../../core/agenda/agenda.models';
 import { CampoBloqueo, MAX_DETALLE, TIPOS_BLOQUEO, ValoresBloqueo, construirBloqueo, valoresDe } from '../../../core/agenda/bloqueo';
 import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
@@ -14,7 +15,9 @@ import { leerError } from '../../../core/http/api-error';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { Campo } from '../../../shared/campo/campo';
 import { OPCIONES_HORA } from '../../../shared/util/horas';
+import { filter } from 'rxjs';
 import { CitasAfectadas } from './citas-afectadas';
+import { confirmarSalirSinGuardar } from './sin-guardar.guard';
 
 export interface DatosBloqueoDialogo {
   bloqueo: Bloqueo | null;
@@ -59,7 +62,7 @@ const VACIO: ValoresBloqueo = { alcance: null, doctorId: null, tipo: null, detal
       }
       @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
 
-      <form [formGroup]="f" (ngSubmit)="guardar()" novalidate #formulario>
+      <form id="form-bloqueo" [formGroup]="f" (ngSubmit)="guardar()" novalidate>
         <fieldset class="bloque">
           <legend>Alcance</legend>
           <mat-radio-group formControlName="alcance" aria-label="Alcance del bloqueo">
@@ -116,8 +119,8 @@ const VACIO: ValoresBloqueo = { alcance: null, doctorId: null, tipo: null, detal
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close [disabled]="enCurso()">Cancelar</button>
-      <button mat-flat-button type="button" [attr.aria-disabled]="enCurso()" (click)="guardar()">{{ enCurso() ? 'Guardando…' : 'Guardar bloqueo' }}</button>
+      <button mat-button type="button" [disabled]="enCurso()" (click)="cerrar()">Cancelar</button>
+      <button mat-flat-button type="submit" form="form-bloqueo" [attr.aria-disabled]="enCurso()">{{ enCurso() ? 'Guardando…' : 'Guardar bloqueo' }}</button>
     </mat-dialog-actions>
   `,
 })
@@ -125,6 +128,9 @@ export class BloqueoDialogo {
   protected readonly datos = inject<DatosBloqueoDialogo>(MAT_DIALOG_DATA);
   protected readonly ref = inject<MatDialogRef<BloqueoDialogo, ResultadoBloqueoDialogo>>(MatDialogRef);
   private readonly agenda = inject(AgendaService);
+  private readonly dialogo = inject(MatDialog);
+  /** `opId` e `id` del bloqueo viven con el diálogo: se reutilizan al reintentar con el mismo contenido. */
+  private readonly intencion = new Intencion();
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly tipos = TIPOS_BLOQUEO;
@@ -150,6 +156,15 @@ export class BloqueoDialogo {
 
   constructor() {
     this.f.reset(this.datos.bloqueo ? valoresDe(this.datos.bloqueo) : VACIO);
+    // Esc y clic fuera no descartan lo escrito sin preguntar.
+    this.ref.disableClose = true;
+    this.ref.backdropClick().subscribe(() => void this.cerrar());
+    this.ref.keydownEvents().pipe(filter((e) => e.key === 'Escape')).subscribe(() => void this.cerrar());
+  }
+
+  protected async cerrar(): Promise<void> {
+    if (this.enCurso()) return;
+    if (!this.f.dirty || (await confirmarSalirSinGuardar(this.dialogo))) this.ref.close();
   }
 
   protected msg(campo: CampoBloqueo): string {
@@ -177,7 +192,9 @@ export class BloqueoDialogo {
     this.enCurso.set(true);
     try {
       const b = this.datos.bloqueo;
-      await (b ? this.agenda.editarBloqueo(b.id, datos, b.version) : this.agenda.crearBloqueo(datos));
+      const { opId, id } = this.intencion.para(JSON.stringify({ b: b?.id ?? null, v: b?.version ?? null, datos }));
+      await (b ? this.agenda.editarBloqueo(b.id, datos, b.version, opId) : this.agenda.crearBloqueo(datos, opId, id));
+      this.intencion.concluir();
       this.ref.close('guardado');
     } catch (e) {
       const err = leerError(e);

@@ -1,14 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { proveedores, storeFalso } from './pruebas-util';
+import { proveedores, storeFalso } from '../../../../testing/agenda';
 import { Sillones } from './sillones';
 
 describe('Sillones', () => {
-  const servicio = { crearSillon: vi.fn(), cambiarEstadoSillon: vi.fn() };
+  const servicio = { crearSillon: vi.fn(), cambiarEstadoSillon: vi.fn(), renombrarSillon: vi.fn() };
+  const snack = { open: vi.fn() };
+  const abrir = vi.spyOn(MatDialog.prototype, 'open');
   let store = storeFalso();
 
   async function crear() {
-    TestBed.configureTestingModule({ providers: [...proveedores(store, servicio), { provide: MatSnackBar, useValue: { open: vi.fn() } }] });
+    TestBed.configureTestingModule({ providers: [...proveedores(store, servicio), { provide: MatSnackBar, useValue: snack }] });
     const f = TestBed.createComponent(Sillones);
     document.body.appendChild(f.nativeElement);
     f.detectChanges();
@@ -21,7 +25,11 @@ describe('Sillones', () => {
     document.querySelectorAll('dentapp-sillones').forEach((n) => n.remove());
     servicio.crearSillon.mockReset();
     servicio.cambiarEstadoSillon.mockReset();
+    servicio.renombrarSillon.mockReset();
+    snack.open.mockReset();
+    abrir.mockReset();
   });
+  afterAll(() => abrir.mockRestore());
 
   it('lista con estado en texto e icono, y nunca ofrece «Eliminar»', async () => {
     const f = await crear();
@@ -54,7 +62,7 @@ describe('Sillones', () => {
     input.dispatchEvent(new Event('input'));
     f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
     await f.whenStable();
-    expect(servicio.crearSillon).toHaveBeenCalledWith('Sillón 2');
+    expect(servicio.crearSillon).toHaveBeenCalledWith('Sillón 2', expect.any(String));
   });
 
   it('reactivar no pide confirmación y manda activo=true con la versión', async () => {
@@ -63,6 +71,69 @@ describe('Sillones', () => {
     const f = await crear();
     (f.nativeElement.querySelector('[aria-label="Reactivar Viejo"]') as HTMLButtonElement).click();
     await f.whenStable();
-    expect(servicio.cambiarEstadoSillon).toHaveBeenCalledWith('s9', true, 5);
+    expect(servicio.cambiarEstadoSillon).toHaveBeenCalledWith('s9', true, 5, expect.any(String));
+  });
+
+  const escribirYEnviar = async (f: { nativeElement: HTMLElement; whenStable(): Promise<unknown>; detectChanges(): void }, v: string) => {
+    const input = f.nativeElement.querySelector('input') as HTMLInputElement;
+    input.value = v;
+    input.dispatchEvent(new Event('input'));
+    f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await f.whenStable();
+    f.detectChanges();
+  };
+
+  it('I1: tras un error de red el reintento reutiliza el opId; tras el éxito, el siguiente comando usa otro', async () => {
+    servicio.crearSillon.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue({});
+    const f = await crear();
+    await escribirYEnviar(f, 'Sillón 3');
+    await escribirYEnviar(f, 'Sillón 3');
+    const [op1, op2] = servicio.crearSillon.mock.calls.map((c) => c[1]);
+    expect(op2).toBe(op1);
+    await escribirYEnviar(f, 'Sillón 3');
+    expect(servicio.crearSillon.mock.calls[2][1]).not.toBe(op1);
+  });
+
+  it('I2: reactivar con 409 de versión recarga la lista y avisa con el texto de conflicto', async () => {
+    servicio.cambiarEstadoSillon.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { codigo: 'VERSION_DESACTUALIZADA' } }));
+    store.config.update((c) => ({ ...c!, sillones: [{ id: 's9', nombre: 'Viejo', activo: false, version: 5 }] }));
+    const f = await crear();
+    (f.nativeElement.querySelector('[aria-label="Reactivar Viejo"]') as HTMLButtonElement).click();
+    await f.whenStable();
+    expect(store.recargar).toHaveBeenCalled();
+    expect(snack.open).toHaveBeenCalledWith(expect.stringContaining('Cargamos la versión nueva'), 'Cerrar');
+  });
+
+  it('I2: desactivar con 409 de versión cierra el diálogo con «conflicto», recarga y avisa', async () => {
+    servicio.cambiarEstadoSillon.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { codigo: 'VERSION_DESACTUALIZADA' } }));
+    abrir.mockImplementation(((_c: unknown, cfg: { data: { ejecutar: () => Promise<unknown> } }) => ({
+      afterClosed: () => ({ subscribe: (fn: (r: unknown) => void) => cfg.data.ejecutar().then(fn) }),
+    })) as never);
+    const f = await crear();
+    (f.nativeElement.querySelector('[aria-label="Desactivar Sillón 1"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(snack.open).toHaveBeenCalled());
+    expect(store.recargar).toHaveBeenCalled();
+    expect(snack.open.mock.calls[0][0]).toContain('Otra persona cambió esto');
+  });
+
+  it('desactivar con citas futuras las lista (sin nombres de paciente) y no borra el sillón', async () => {
+    servicio.cambiarEstadoSillon.mockResolvedValue([{ id: 'c1', inicio: '2026-12-12T15:00:00.000Z', fin: '2026-12-12T15:30:00.000Z', doctorId: 'd1' }]);
+    abrir.mockImplementation(((_c: unknown, cfg: { data: { ejecutar: () => Promise<unknown> } }) => ({
+      afterClosed: () => ({ subscribe: (fn: (r: unknown) => void) => cfg.data.ejecutar().then(fn) }),
+    })) as never);
+    const f = await crear();
+    (f.nativeElement.querySelector('[aria-label="Desactivar Sillón 1"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(store.recargar).toHaveBeenCalled());
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Hay 1 cita futura con este sillón');
+    expect(f.nativeElement.textContent).toContain('Dra. Ana');
+  });
+
+  it('M1: si recargar falla tras agregar, avisa que lo guardado no se ve todavía', async () => {
+    servicio.crearSillon.mockResolvedValue({});
+    store.recargar.mockResolvedValue(false);
+    const f = await crear();
+    await escribirYEnviar(f, 'Sillón 4');
+    expect(snack.open).toHaveBeenCalledWith(expect.stringContaining('Guardado, pero no se pudo actualizar la lista'), 'Cerrar');
   });
 });

@@ -6,12 +6,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { centavosATexto, centavosDeApi, normalizarMonto, parsearMonto, TEXTO_ERROR_MONTO } from '../../../shared/util/moneda';
 import { AvisoVersion } from './aviso-version';
-import { ConCambios } from './sin-guardar.guard';
-import { NOTA_SINCRONIZACION } from './textos-agenda';
+import { ConCambios, protegerSalida } from './sin-guardar.guard';
+import { NOTA_SINCRONIZACION, TEXTO_GUARDADO_SIN_ACTUALIZAR } from './textos-agenda';
 
 const monto = (c: AbstractControl<string>): ValidationErrors | null => {
   const r = parsearMonto(c.value);
@@ -39,6 +40,7 @@ const textoApi = (v: string | undefined): string => {
     <form class="pila" [formGroup]="form" (ngSubmit)="guardar()" novalidate #formulario>
       @if (conflicto()) { <dentapp-aviso-version (recargar)="cargarNuevos()" /> }
       @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
+      @if (sinActualizar()) { <dentapp-aviso kind="warning" rol="status">{{ textoSinActualizar }}</dentapp-aviso> }
 
       <mat-form-field appearance="outline">
         <mat-label>Anticipo de paciente nuevo</mat-label>
@@ -76,11 +78,15 @@ export class Montos implements ConCambios {
   protected readonly enCurso = signal(false);
   protected readonly error = signal('');
   protected readonly conflicto = signal(false);
+  protected readonly sinActualizar = signal(false);
+  protected readonly textoSinActualizar = TEXTO_GUARDADO_SIN_ACTUALIZAR;
+  private readonly intencion = new Intencion();
   private original = '';
   protected readonly version = computed(() => this.store.config()?.clinica.version);
 
   constructor() {
     this.reiniciar();
+    protegerSalida(() => this.hayCambios());
   }
 
   hayCambios(): boolean {
@@ -92,6 +98,7 @@ export class Montos implements ConCambios {
     this.form.reset({ anticipo: textoApi(c?.montoAnticipo), cancelacion: textoApi(c?.montoCancelacion) });
     this.original = JSON.stringify(this.form.getRawValue());
     this.conflicto.set(false);
+    this.sinActualizar.set(false);
   }
 
   /** Al salir del campo: "200" → "200.00". */
@@ -119,10 +126,15 @@ export class Montos implements ConCambios {
     this.enCurso.set(true);
     try {
       const v = this.form.getRawValue();
-      await this.agenda.guardarMontos(v.anticipo, v.cancelacion, version);
+      const { opId } = this.intencion.para(JSON.stringify({ v, version }));
+      await this.agenda.guardarMontos(v.anticipo, v.cancelacion, version, opId);
+      this.intencion.concluir();
       this.snack.open('Montos guardados.', undefined, { duration: 5000 });
       if (await this.store.recargar()) this.reiniciar();
-      else this.original = JSON.stringify(this.form.getRawValue());
+      else {
+        this.original = JSON.stringify(this.form.getRawValue());
+        this.sinActualizar.set(true);
+      }
     } catch (e) {
       if (esConflictoVersion(e)) this.conflicto.set(true);
       else this.error.set(mensajeErrorAgenda(e));

@@ -53,9 +53,9 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 
 ## Agenda: configuración (solo web de administración)
 - La agenda en sí es solo móvil; la web solo configura. `/administracion/agenda/{horario,doctores,bloqueos,sillones,montos,catalogos}` (DOCTOR y ENCARGADA; ítem «Agenda» del menú, `core/navegacion.ts`). `AgendaShell` carga `GET /agenda/configuracion` una vez (`AgendaConfigStore`) y las pestañas lo comparten; tras guardar se llama `recargar()`.
-- `core/agenda/AgendaService`: todo comando lleva `opId` (UUID v4 nuevo; en DELETE va en la query) y `X-Dispositivo-Id`; las escrituras llevan `versionEsperada` (409 `VERSION_DESACTUALIZADA` → banner «Cargar los datos nuevos»). Textos de error en `errores-agenda.ts`.
+- `core/agenda/AgendaService`: todo comando lleva `opId` (UUID v4; en DELETE va en la query) y `X-Dispositivo-Id`. El `opId` (y el `id` del bloqueo nuevo) lo decide la pantalla con `Intencion`: se reutiliza al reintentar con el mismo contenido y se renueva al editar o tras un éxito; las escrituras llevan `versionEsperada` (409 `VERSION_DESACTUALIZADA` → banner «Cargar los datos nuevos»). Textos de error en `errores-agenda.ts`.
 - Horas: `mat-select` cada 15 min en 12 h con a. m./p. m. (`shared/util/horas.ts`), nunca `type="time"`. Dinero: centavos enteros y texto «Q 1,234.50» (`shared/util/moneda.ts`), el API recibe «200.00». Fechas de bloqueos en `America/Guatemala` (`instanteLocal`).
-- Sillones y catálogos se desactivan, nunca se borran; «Otro» es fijo al final. Las pantallas con formulario usan `sinGuardarGuard` (¿Salir sin guardar?).
+- Sillones y catálogos se desactivan, nunca se borran; «Otro» es fijo al final. Las pantallas con formulario usan `sinGuardarGuard` (¿Salir sin guardar?, también `beforeunload`). Un 409 de versión en una acción puntual recarga el store, cierra el diálogo y avisa (`ejecutarOConflicto`). Utilidades de prueba en `src/testing/`.
 
 ## Reglas
 - **KISS**: la solución más simple que cumpla el requisito; reutiliza Angular Material antes de crear componentes propios.

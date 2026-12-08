@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Montos } from './montos';
-import { proveedores, storeFalso } from './pruebas-util';
+import { proveedores, storeFalso } from '../../../../testing/agenda';
 
 describe('Montos', () => {
   const servicio = { guardarMontos: vi.fn() };
@@ -45,7 +45,7 @@ describe('Montos', () => {
     escribir(c, '0');
     f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
     await f.whenStable();
-    expect(servicio.guardarMontos).toHaveBeenCalledWith('250.00', '0.00', 4);
+    expect(servicio.guardarMontos).toHaveBeenCalledWith('250.00', '0.00', 4, expect.any(String));
     expect(store.recargar).toHaveBeenCalled();
   });
 
@@ -69,5 +69,31 @@ describe('Montos', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Otra persona cambió esto mientras lo editabas');
     expect(f.nativeElement.textContent).toContain('Cargar los datos nuevos');
+  });
+
+  it('I1: un reintento tras error de red reutiliza el opId', async () => {
+    servicio.guardarMontos.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue({});
+    const f = await crear();
+    const enviar = async () => {
+      f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await f.whenStable();
+    };
+    await enviar();
+    await enviar();
+    expect(servicio.guardarMontos.mock.calls[1][3]).toBe(servicio.guardarMontos.mock.calls[0][3]);
+  });
+
+  it('M1: si recargar falla tras guardar, avisa y conserva lo escrito', async () => {
+    servicio.guardarMontos.mockResolvedValue({});
+    store.recargar.mockResolvedValue(false);
+    const f = await crear();
+    const [a] = Array.from(inputs(f));
+    escribir(a, '300');
+    f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await f.whenStable();
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Guardado, pero no se pudo actualizar la lista.');
+    expect(a.value).toBe('300.00');
+    store.recargar.mockResolvedValue(true);
   });
 });

@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
+import { Intencion } from '../../../core/agenda/intencion';
 import { CitaAfectada } from '../../../core/agenda/agenda.models';
 import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { DiaEditable, aApi, aEditable, copiarLunes, validarHorario } from '../../../core/agenda/horario';
@@ -10,8 +11,8 @@ import { Aviso } from '../../../shared/aviso/aviso';
 import { AvisoVersion } from './aviso-version';
 import { CitasAfectadas } from './citas-afectadas';
 import { EditorHorario } from './editor-horario';
-import { ConCambios } from './sin-guardar.guard';
-import { NOTA_SINCRONIZACION } from './textos-agenda';
+import { ConCambios, protegerSalida } from './sin-guardar.guard';
+import { NOTA_SINCRONIZACION, TEXTO_GUARDADO_SIN_ACTUALIZAR } from './textos-agenda';
 
 /** Horario de la clínica (AG-76). */
 @Component({
@@ -37,6 +38,7 @@ import { NOTA_SINCRONIZACION } from './textos-agenda';
       }
       @if (conflicto()) { <dentapp-aviso-version (recargar)="cargarNuevos()" /> }
       @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
+      @if (sinActualizar()) { <dentapp-aviso kind="warning" rol="status">{{ textoSinActualizar }}</dentapp-aviso> }
       @if (intentado() && validacion().diasConError > 0) {
         <dentapp-aviso kind="error" rol="alert">Revisa {{ validacion().diasConError }} {{ validacion().diasConError === 1 ? 'día' : 'días' }}.</dentapp-aviso>
       }
@@ -81,6 +83,9 @@ export class HorarioClinica implements ConCambios {
   protected readonly error = signal('');
   protected readonly conflicto = signal(false);
   protected readonly afectadas = signal<CitaAfectada[]>([]);
+  protected readonly sinActualizar = signal(false);
+  protected readonly textoSinActualizar = TEXTO_GUARDADO_SIN_ACTUALIZAR;
+  private readonly intencion = new Intencion();
   private original = '';
 
   protected readonly provisional = computed(() => this.store.config()?.clinica.horarioProvisional ?? false);
@@ -89,6 +94,7 @@ export class HorarioClinica implements ConCambios {
 
   constructor() {
     this.reiniciar();
+    protegerSalida(() => this.hayCambios());
   }
 
   hayCambios(): boolean {
@@ -101,6 +107,7 @@ export class HorarioClinica implements ConCambios {
     this.original = JSON.stringify(this.dias());
     this.intentado.set(false);
     this.conflicto.set(false);
+    this.sinActualizar.set(false);
   }
 
   protected copiar(): void {
@@ -124,13 +131,18 @@ export class HorarioClinica implements ConCambios {
     if (version === undefined) return;
     this.enCurso.set(true);
     try {
-      const r = await this.agenda.guardarHorarioClinica(aApi(this.dias()), version);
+      const cuerpo = aApi(this.dias());
+      const { opId } = this.intencion.para(JSON.stringify({ cuerpo, version }));
+      const r = await this.agenda.guardarHorarioClinica(cuerpo, version, opId);
+      this.intencion.concluir();
       this.afectadas.set(r.citasFueraDeHorario ?? []);
       this.snack.open('Horario guardado.', undefined, { duration: 5000 });
       if (await this.store.recargar()) this.reiniciar();
       else {
+        // Lo escrito sí se guardó, pero la versión local quedó vieja: no se vuelve a pintar con datos viejos.
         this.original = JSON.stringify(this.dias());
         this.intentado.set(false);
+        this.sinActualizar.set(true);
       }
     } catch (e) {
       if (esConflictoVersion(e)) this.conflicto.set(true);
