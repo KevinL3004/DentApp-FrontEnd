@@ -1,0 +1,41 @@
+import { leerError, mensajeError } from '../http/api-error';
+
+/** Textos de la especificación (§12) para los códigos de la configuración de la agenda. */
+const POR_CODIGO: Record<string, string> = {
+  VERSION_DESACTUALIZADA: 'Otra persona cambió esto mientras lo editabas. Cargamos la versión nueva; revisa y guarda de nuevo.',
+  HORARIO_INVALIDO: 'El horario no es válido. Revisa las horas de apertura, cierre y pausa.',
+  MONTO_INVALIDO: 'Revisa el monto: usa números con hasta 2 decimales, por ejemplo 200.00.',
+  OTRO_NO_DESACTIVABLE: '«Otro» no se puede desactivar. Siempre debe estar disponible.',
+  DOCTOR_NO_VALIDO: 'Ese doctor ya no está disponible. Elige otro.',
+  BLOQUEO_PASADO: 'No se puede bloquear un horario que ya pasó.',
+  ACCION_NO_PERMITIDA: 'Solo el doctor o la encargada pueden hacer esto.',
+  ORDEN_INCOMPLETO: 'La lista cambió mientras la ordenabas. Cargamos la versión nueva; vuelve a intentarlo.',
+  OP_ID_EN_USO: 'No se pudo guardar. Inténtalo de nuevo.',
+  ID_INVALIDO: 'No se pudo guardar. Inténtalo de nuevo.',
+};
+
+export interface ContextoError {
+  /** Texto de `NOMBRE_DUPLICADO` según la pantalla (sillón u opción de catálogo). */
+  duplicado?: string;
+  /** Texto del 404 según el recurso. */
+  noEncontrado?: string;
+}
+
+export function esConflictoVersion(e: unknown): boolean {
+  const err = leerError(e);
+  return err.status === 409 && err.codigo === 'VERSION_DESACTUALIZADA';
+}
+
+export function esAccesoDenegado(e: unknown): boolean {
+  const err = leerError(e);
+  return err.status === 403 && err.codigo !== 'ACCION_NO_PERMITIDA';
+}
+
+/** Texto de interfaz para un error de la configuración de la agenda; nunca el `mensaje` crudo del servidor. */
+export function mensajeErrorAgenda(e: unknown, contexto: ContextoError = {}): string {
+  const err = leerError(e);
+  if (err.status === 404) return contexto.noEncontrado ?? 'No encontramos lo que buscabas.';
+  if (err.codigo === 'NOMBRE_DUPLICADO') return contexto.duplicado ?? 'Ya existe una opción con ese nombre.';
+  if (err.codigo && POR_CODIGO[err.codigo]) return POR_CODIGO[err.codigo];
+  return mensajeError(e);
+}

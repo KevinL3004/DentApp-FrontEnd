@@ -45,11 +45,17 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 - Interceptor: añade `Bearer` a la API; **solo** ante 401 `SESION_INVALIDA` renueva (single-flight por pestaña + `navigator.locks('dentapp-refresh')`; si otra pestaña ya renovó, reutiliza su token) y reintenta **una vez**. Nunca refresca en `/auth/login`, `/auth/mfa/*` ni `/auth/refresh`; un 401 `PASSWORD_ACTUAL_INCORRECTA`/`CODIGO_INVALIDO` jamás expulsa. 403 `CAMBIO_PASSWORD_REQUERIDO` → cambio obligatorio.
 - `BroadcastChannel('dentapp-auth')`: comparte el token renovado y propaga el cierre de sesión a las demás pestañas.
 - Arranque: `sesionGuard` restaura la sesión por cookie; red caída o 5xx va a `/sin-conexion` (no a login).
-- Rutas: públicas `/iniciar-sesion`, `/mfa/*`, `/sin-conexion`; `/cambiar-password-temporal` (única permitida con contraseña temporal); protegidas por `sesionGuard`: `/`, `/cuenta/*`; `/administracion/usuarios*` (DOCTOR, ENCARGADA); `/administracion/bitacora` (solo DOCTOR). Ocultar en el menú es comodidad: el API revalida.
+- Rutas: públicas `/iniciar-sesion`, `/mfa/*`, `/sin-conexion`; `/cambiar-password-temporal` (única permitida con contraseña temporal); protegidas por `sesionGuard`: `/`, `/cuenta/*`; `/administracion/usuarios*` (DOCTOR, ENCARGADA); `/administracion/agenda/*` (DOCTOR, ENCARGADA); `/administracion/bitacora` (solo DOCTOR). Ocultar en el menú es comodidad: el API revalida.
 - `?volver=` solo con rutas internas conocidas (`rutaInternaSegura`). Textos de error: siempre por `mensajeError`, nunca el `mensaje` crudo del servidor.
 - Seguridad de despliegue: build sin scripts inline (`inlineCritical: false`), verificado con CSP estricta `script-src 'self'`; las cabeceras que debe poner el servidor (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy, no-store en `index.html` y `config.json`) están en el README. Modo local = `npm start` en 8080.
 - Cierre de sesión: se limpia lo local primero y luego se revoca en el servidor; si falla por red/5xx, el login ofrece reintentar. El portapapeles con secretos se intenta vaciar a los 60 s.
 - Aviso de inactividad a los 28 min (cuenta regresiva de 2 min por tiempo real) y latido máximo cada 5 min; la actividad se comparte entre pestañas por `BroadcastChannel`.
+
+## Agenda: configuración (solo web de administración)
+- La agenda en sí es solo móvil; la web solo configura. `/administracion/agenda/{horario,doctores,bloqueos,sillones,montos,catalogos}` (DOCTOR y ENCARGADA; ítem «Agenda» del menú, `core/navegacion.ts`). `AgendaShell` carga `GET /agenda/configuracion` una vez (`AgendaConfigStore`) y las pestañas lo comparten; tras guardar se llama `recargar()`.
+- `core/agenda/AgendaService`: todo comando lleva `opId` (UUID v4 nuevo; en DELETE va en la query) y `X-Dispositivo-Id`; las escrituras llevan `versionEsperada` (409 `VERSION_DESACTUALIZADA` → banner «Cargar los datos nuevos»). Textos de error en `errores-agenda.ts`.
+- Horas: `mat-select` cada 15 min en 12 h con a. m./p. m. (`shared/util/horas.ts`), nunca `type="time"`. Dinero: centavos enteros y texto «Q 1,234.50» (`shared/util/moneda.ts`), el API recibe «200.00». Fechas de bloqueos en `America/Guatemala` (`instanteLocal`).
+- Sillones y catálogos se desactivan, nunca se borran; «Otro» es fijo al final. Las pantallas con formulario usan `sinGuardarGuard` (¿Salir sin guardar?).
 
 ## Reglas
 - **KISS**: la solución más simple que cumpla el requisito; reutiliza Angular Material antes de crear componentes propios.

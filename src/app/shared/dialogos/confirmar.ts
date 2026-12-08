@@ -9,6 +9,8 @@ export interface DatosConfirmar<T = unknown> {
   titulo: string;
   cuerpo: string;
   accion: string;
+  /** Texto del botón de cancelar (por defecto «Cancelar»). */
+  cancelar?: string;
   /** Casilla que habilita la acción (p. ej. "Confirmé que es la persona"). */
   casilla?: string;
   destructiva?: boolean;
@@ -35,7 +37,7 @@ export interface DatosConfirmar<T = unknown> {
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close [disabled]="enCurso()" cdkFocusInitial>Cancelar</button>
+      <button mat-button type="button" mat-dialog-close [disabled]="enCurso()" cdkFocusInitial>{{ datos.cancelar ?? 'Cancelar' }}</button>
       <button
         mat-flat-button
         type="button"

@@ -8,6 +8,8 @@ import {
   soloVisitanteGuard,
 } from './core/auth/auth.guards';
 
+import { sinGuardarGuard } from './features/administracion/agenda/sin-guardar.guard';
+
 const GESTORES = ['DOCTOR', 'ASISTENTE_ENCARGADA'] as const;
 
 export const routes: Routes = [
@@ -78,6 +80,19 @@ export const routes: Routes = [
           { path: 'usuarios', title: 'Usuarios · DentApp', loadComponent: () => import('./features/administracion/usuarios-lista').then((m) => m.UsuariosLista) },
           { path: 'usuarios/nuevo', title: 'Nuevo usuario · DentApp', loadComponent: () => import('./features/administracion/usuario-form').then((m) => m.UsuarioForm) },
           { path: 'usuarios/:id/editar', title: 'Editar usuario · DentApp', loadComponent: () => import('./features/administracion/usuario-form').then((m) => m.UsuarioForm) },
+          {
+            path: 'agenda',
+            loadComponent: () => import('./features/administracion/agenda/agenda-shell').then((m) => m.AgendaShell),
+            children: [
+              { path: '', pathMatch: 'full', redirectTo: 'horario' },
+              { path: 'horario', title: 'Horario de la clínica · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/horario-clinica').then((m) => m.HorarioClinica) },
+              { path: 'doctores', title: 'Horario por doctor · DentApp', loadComponent: () => import('./features/administracion/agenda/horario-doctores').then((m) => m.HorarioDoctores), canDeactivate: [sinGuardarGuard] },
+              { path: 'bloqueos', title: 'Bloqueos · DentApp', loadComponent: () => import('./features/administracion/agenda/bloqueos').then((m) => m.Bloqueos) },
+              { path: 'sillones', title: 'Sillones y consultorios · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/sillones').then((m) => m.Sillones) },
+              { path: 'montos', title: 'Montos sugeridos · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/montos').then((m) => m.Montos) },
+              { path: 'catalogos', title: 'Catálogos · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/catalogos').then((m) => m.Catalogos) },
+            ],
+          },
           {
             path: 'bitacora',
             canActivate: [rolGuard('DOCTOR')],
