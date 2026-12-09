@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
-import { Intencion } from '../../../core/agenda/intencion';
 import { CitaAfectada } from '../../../core/agenda/agenda.models';
 import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { DiaEditable, aApi, aEditable, copiarLunes, validarHorario } from '../../../core/agenda/horario';
@@ -85,7 +84,6 @@ export class HorarioClinica implements ConCambios {
   protected readonly afectadas = signal<CitaAfectada[]>([]);
   protected readonly sinActualizar = signal(false);
   protected readonly textoSinActualizar = TEXTO_GUARDADO_SIN_ACTUALIZAR;
-  private readonly intencion = new Intencion();
   private original = '';
 
   protected readonly provisional = computed(() => this.store.config()?.clinica.horarioProvisional ?? false);
@@ -103,7 +101,7 @@ export class HorarioClinica implements ConCambios {
 
   private reiniciar(): void {
     const c = this.store.config();
-    this.dias.set(aEditable(c?.horarioClinica.dias ?? []));
+    this.dias.set(aEditable(c?.horarioClinica?.dias ?? []));
     this.original = JSON.stringify(this.dias());
     this.intentado.set(false);
     this.conflicto.set(false);
@@ -127,14 +125,15 @@ export class HorarioClinica implements ConCambios {
       setTimeout(() => this.raiz()?.nativeElement.querySelector<HTMLElement>('.invalido mat-select')?.focus());
       return;
     }
-    const version = this.store.config()?.horarioClinica.version;
-    if (version === undefined) return;
+    const version = this.store.config()?.horarioClinica?.version;
+    if (version === undefined) {
+      this.error.set('El horario de la clínica no está disponible todavía. Recarga la página e inténtalo de nuevo.');
+      return;
+    }
     this.enCurso.set(true);
     try {
       const cuerpo = aApi(this.dias());
-      const { opId } = this.intencion.para(JSON.stringify({ cuerpo, version }));
-      const r = await this.agenda.guardarHorarioClinica(cuerpo, version, opId);
-      this.intencion.concluir();
+      const r = await this.agenda.guardarHorarioClinica(cuerpo, version);
       this.afectadas.set(r.citasFueraDeHorario ?? []);
       this.snack.open('Horario guardado.', undefined, { duration: 5000 });
       if (await this.store.recargar()) this.reiniciar();

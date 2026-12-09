@@ -6,7 +6,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
-import { Intencion } from '../../../core/agenda/intencion';
 import { EntradaCatalogo, TipoCatalogo } from '../../../core/agenda/agenda.models';
 import { CONFLICTO_VERSION, ejecutarOConflicto, esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { Aviso } from '../../../shared/aviso/aviso';
@@ -102,7 +101,6 @@ export class Catalogos implements ConCambios {
   private readonly snack = inject(MatSnackBar);
   private readonly campo = viewChild('campo', { read: ElementRef });
   private readonly grupo = viewChild(MatButtonToggleGroup);
-  private readonly intencion = new Intencion();
 
   protected readonly duplicado = DUPLICADO;
   protected readonly tipo = signal<TipoCatalogo>('ORIGEN_PACIENTE');
@@ -169,8 +167,7 @@ export class Catalogos implements ConCambios {
     }
     this.enCurso.set(true);
     try {
-      await this.agenda.crearEntrada(this.tipo(), nombre, this.intencion.para(JSON.stringify({ crear: nombre, t: this.tipo() })).opId);
-      this.intencion.concluir();
+      await this.agenda.crearEntrada(this.tipo(), nombre);
       this.nuevo.reset('');
       this.snack.open('Opción agregada.', undefined, { duration: 5000 });
       await this.refrescar();
@@ -194,8 +191,7 @@ export class Catalogos implements ConCambios {
     this.enCurso.set(true);
     this.error.set('');
     try {
-      await this.agenda.ordenarCatalogo(this.tipo(), orden, this.intencion.para(JSON.stringify({ orden, t: this.tipo() })).opId);
-      this.intencion.concluir();
+      await this.agenda.ordenarCatalogo(this.tipo(), orden);
       await this.refrescar();
       this.anuncio.set(`«${e.nombre}» ahora está en la posición ${j + 1} de ${lista.length}.`);
       this.snack.open('Orden guardado.', undefined, { duration: 5000 });
@@ -227,7 +223,7 @@ export class Catalogos implements ConCambios {
           esDuplicado: (n: string) => this.existe(n),
           guardar: (n: string) =>
             ejecutarOConflicto(
-              () => this.agenda.editarEntrada(e.id, { nombre: n }, e.version, this.intencion.para(JSON.stringify({ renombrar: e.id, n, v: e.version })).opId),
+              () => this.agenda.editarEntrada(e.id, { nombre: n }, e.version),
               () => this.store.recargar(),
             ),
         },
@@ -236,7 +232,6 @@ export class Catalogos implements ConCambios {
       .subscribe(async (r?: ResultadoNombre) => {
         if (r === CONFLICTO_VERSION) this.avisarConflicto();
         else if (r) {
-          this.intencion.concluir();
           this.snack.open('Nombre guardado.', undefined, { duration: 5000 });
           await this.refrescar();
         }
@@ -257,7 +252,7 @@ export class Catalogos implements ConCambios {
           destructiva: true,
           ejecutar: () =>
             ejecutarOConflicto(
-              async () => (await this.agenda.editarEntrada(e.id, { activo: false }, e.version, this.intencion.para(JSON.stringify({ desactivar: e.id, v: e.version })).opId), true as const),
+              async () => (await this.agenda.editarEntrada(e.id, { activo: false }, e.version), true as const),
               () => this.store.recargar(),
             ),
           mensajeError: (x: unknown) => mensajeErrorAgenda(x, CTX),
@@ -267,7 +262,6 @@ export class Catalogos implements ConCambios {
       .subscribe(async (r?: boolean | typeof CONFLICTO_VERSION) => {
         if (r === CONFLICTO_VERSION) this.avisarConflicto();
         else if (r) {
-          this.intencion.concluir();
           this.snack.open('Opción desactivada.', undefined, { duration: 5000 });
           await this.refrescar();
         }
@@ -278,8 +272,7 @@ export class Catalogos implements ConCambios {
   protected async activar(e: EntradaCatalogo): Promise<void> {
     this.error.set('');
     try {
-      await this.agenda.editarEntrada(e.id, { activo: true }, e.version, this.intencion.para(JSON.stringify({ activar: e.id, v: e.version })).opId);
-      this.intencion.concluir();
+      await this.agenda.editarEntrada(e.id, { activo: true }, e.version);
       this.snack.open('Opción activada.', undefined, { duration: 5000 });
       await this.refrescar();
     } catch (err) {

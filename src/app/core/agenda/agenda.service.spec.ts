@@ -47,52 +47,69 @@ describe('AgendaService', () => {
   });
 
   it('PUT horario de la clínica: opId UUID v4, dias, versionEsperada y X-Dispositivo-Id', async () => {
-    const p = agenda.guardarHorarioClinica(DIAS, 3, OP);
+    const p = agenda.guardarHorarioClinica(DIAS, 3);
     const r = await responder(es('PUT', '/agenda/horarios/clinica'), { citasFueraDeHorario: [] });
-    expect(r.request.body).toEqual({ opId: OP, dias: DIAS, versionEsperada: 3 });
+    expect(r.request.body).toEqual({ dias: DIAS, versionEsperada: 3 });
     conDispositivo(r);
     expect(r.request.withCredentials).toBe(false);
     await p;
   });
 
-  it('el opId lo decide quien llama: el mismo opId se reenvía igual en un reintento', async () => {
-    const a = agenda.guardarMontos('200.00', '100.00', 1, OP);
-    const ra = await responder(es('PUT', '/agenda/montos'));
-    const b = agenda.guardarMontos('200.00', '100.00', 1, OP);
-    const rb = await responder(es('PUT', '/agenda/montos'));
-    expect(ra.request.body.opId).toBe(OP);
+  it('el opId de un bloqueo lo decide quien llama: el mismo opId se reenvía igual en un reintento', async () => {
+    const dato = { doctorId: null, inicio: 'i', fin: 'f', tipo: 'FERIADO' as const, motivoTexto: null };
+    const a = agenda.crearBloqueo(dato, OP, ID);
+    const ra = await responder(es('POST', '/agenda/bloqueos'));
+    const b = agenda.crearBloqueo(dato, OP, ID);
+    const rb = await responder(es('POST', '/agenda/bloqueos'));
+    expect(ra.request.body).toEqual(rb.request.body);
     expect(rb.request.body.opId).toBe(OP);
     await Promise.all([a, b]);
   });
 
-  it('el servicio nunca inventa un opId: sin el parámetro no compila (lo fija el tipo) y un opId distinto viaja tal cual', async () => {
-    const p = agenda.guardarMontos('1.00', '2.00', 1, ID);
-    const r = await responder(es('PUT', '/agenda/montos'));
-    expect(r.request.body.opId).toBe(ID);
-    await p;
+  it('los comandos de configuración (horarios, sillones, montos, catálogos) NO envían opId', async () => {
+    const llamadas: [string, () => Promise<unknown>][] = [
+      ['PUT /agenda/horarios/clinica', () => agenda.guardarHorarioClinica(DIAS, 1)],
+      ['PUT /agenda/horarios/doctores/d1', () => agenda.guardarHorarioDoctor('d1', DIAS, 1)],
+      ['POST /agenda/sillones', () => agenda.crearSillon('S')],
+      ['PATCH /agenda/sillones/s1', () => agenda.renombrarSillon('s1', 'S', 1)],
+      ['PUT /agenda/montos', () => agenda.guardarMontos('1.00', '2.00', 1)],
+      ['POST /agenda/catalogos/ORIGEN_PACIENTE', () => agenda.crearEntrada('ORIGEN_PACIENTE', 'X')],
+      ['PATCH /agenda/catalogos/entradas/e1', () => agenda.editarEntrada('e1', { nombre: 'X' }, 1)],
+      ['PUT /agenda/catalogos/ORIGEN_PACIENTE/orden', () => agenda.ordenarCatalogo('ORIGEN_PACIENTE', [{ id: 'a', versionEsperada: 1 }])],
+    ];
+    for (const [ruta, llamar] of llamadas) {
+      const [metodo, url] = ruta.split(' ');
+      const p = llamar();
+      const r = await responder(es(metodo, url));
+      expect(r.request.body, ruta).not.toHaveProperty('opId');
+      conDispositivo(r);
+      await p;
+    }
   });
 
   it('PUT horario de un doctor: sin versión crea; con versión edita', async () => {
-    let p: Promise<unknown> = agenda.guardarHorarioDoctor('d1', DIAS, undefined, OP);
+    let p: Promise<unknown> = agenda.guardarHorarioDoctor('d1', DIAS);
     let r = await responder(es('PUT', '/agenda/horarios/doctores/d1'), { citasFueraDeHorario: [] });
-    expect(r.request.body).toEqual({ opId: OP, dias: DIAS });
+    expect(r.request.body).toEqual({ dias: DIAS });
     await p;
-    p = agenda.guardarHorarioDoctor('d1', DIAS, 2, OP);
+    p = agenda.guardarHorarioDoctor('d1', DIAS, 2);
     r = await responder(es('PUT', '/agenda/horarios/doctores/d1'));
     expect(r.request.body.versionEsperada).toBe(2);
     await p;
   });
 
-  it('DELETE (quitar horario del doctor y eliminar bloqueo): versionEsperada y opId en la query, con X-Dispositivo-Id', async () => {
-    let p: Promise<unknown> = agenda.quitarHorarioDoctor('d1', 4, OP);
+  it('DELETE: el horario del doctor lleva solo versionEsperada; el bloqueo, versionEsperada y opId (siempre con X-Dispositivo-Id)', async () => {
+    let p: Promise<unknown> = agenda.quitarHorarioDoctor('d1', 4);
     let r = await responder((x) => x.method === 'DELETE' && x.urlWithParams.startsWith(API + '/agenda/horarios/doctores/d1?'));
+    // El servidor rechaza campos desconocidos: este DELETE solo lleva versionEsperada.
+    expect(r.request.params.keys()).toEqual(['versionEsperada']);
     expect(r.request.params.get('versionEsperada')).toBe('4');
-    expect(r.request.params.get('opId')).toBe(OP);
     conDispositivo(r);
     await p;
     p = agenda.eliminarBloqueo('b1', 7, OP);
     r = await responder((x) => x.method === 'DELETE' && x.url === API + '/agenda/bloqueos/b1');
     expect(r.request.params.get('versionEsperada')).toBe('7');
+    expect(r.request.params.get('opId')).toBe(OP);
     await p;
   });
 
@@ -126,50 +143,50 @@ describe('AgendaService', () => {
     const r = await responder(es('PATCH', '/agenda/bloqueos/b1'));
     expect(r.request.body).toMatchObject({ versionEsperada: 5, doctorId: null, tipo: 'CURSO' });
     await p;
-    const q = agenda.revalidarBloqueo('b1', OP);
+    const q = agenda.revalidarBloqueo('b1', 6, OP);
     const r2 = await responder(es('POST', '/agenda/bloqueos/b1/revalidar'));
-    expect(r2.request.body).toEqual({ opId: OP });
+    expect(r2.request.body).toEqual({ opId: OP, versionEsperada: 6 });
     await q;
   });
 
   it('sillones: crear, renombrar y desactivar devuelve las citas afectadas', async () => {
-    let p: Promise<unknown> = agenda.crearSillon('Sillón 1', OP);
+    let p: Promise<unknown> = agenda.crearSillon('Sillón 1');
     let r = await responder(es('POST', '/agenda/sillones'));
-    expect(r.request.body).toEqual({ opId: OP, nombre: 'Sillón 1' });
+    expect(r.request.body).toEqual({ nombre: 'Sillón 1' });
     await p;
-    p = agenda.renombrarSillon('s1', 'Sillón A', 2, OP);
+    p = agenda.renombrarSillon('s1', 'Sillón A', 2);
     r = await responder(es('PATCH', '/agenda/sillones/s1'));
-    expect(r.request.body).toEqual({ opId: OP, nombre: 'Sillón A', versionEsperada: 2 });
+    expect(r.request.body).toEqual({ nombre: 'Sillón A', versionEsperada: 2 });
     await p;
-    const q = agenda.cambiarEstadoSillon('s1', false, 3, OP);
+    const q = agenda.cambiarEstadoSillon('s1', false, 3);
     r = await responder(es('PATCH', '/agenda/sillones/s1'), { citasFuturasAfectadas: [{ id: 'c1', inicio: 'i', fin: 'f', doctorId: 'd1' }] });
-    expect(r.request.body).toEqual({ opId: OP, activo: false, versionEsperada: 3 });
+    expect(r.request.body).toEqual({ activo: false, versionEsperada: 3 });
     await expect(q).resolves.toHaveLength(1);
-    const z = agenda.cambiarEstadoSillon('s1', true, 4, OP);
+    const z = agenda.cambiarEstadoSillon('s1', true, 4);
     await responder(es('PATCH', '/agenda/sillones/s1'), {});
     await expect(z).resolves.toEqual([]);
   });
 
   it('montos viajan como texto "200.00" con la versión de la clínica', async () => {
-    const p = agenda.guardarMontos('250.50', '0.00', 9, OP);
+    const p = agenda.guardarMontos('250.50', '0.00', 9);
     const r = await responder(es('PUT', '/agenda/montos'));
-    expect(r.request.body).toEqual({ opId: OP, montoAnticipo: '250.50', montoCancelacion: '0.00', versionEsperada: 9 });
+    expect(r.request.body).toEqual({ montoAnticipo: '250.50', montoCancelacion: '0.00', versionEsperada: 9 });
     expect(typeof r.request.body.montoAnticipo).toBe('string');
     await p;
   });
 
   it('catálogos: crear, editar y ordenar con todas las entradas', async () => {
-    let p: Promise<unknown> = agenda.crearEntrada('ORIGEN_PACIENTE', 'Radio', OP);
+    let p: Promise<unknown> = agenda.crearEntrada('ORIGEN_PACIENTE', 'Radio');
     let r = await responder(es('POST', '/agenda/catalogos/ORIGEN_PACIENTE'));
-    expect(r.request.body).toEqual({ opId: OP, nombre: 'Radio' });
+    expect(r.request.body).toEqual({ nombre: 'Radio' });
     await p;
-    p = agenda.editarEntrada('e1', { activo: false }, 2, OP);
+    p = agenda.editarEntrada('e1', { activo: false }, 2);
     r = await responder(es('PATCH', '/agenda/catalogos/entradas/e1'));
-    expect(r.request.body).toEqual({ opId: OP, activo: false, versionEsperada: 2 });
+    expect(r.request.body).toEqual({ activo: false, versionEsperada: 2 });
     await p;
-    p = agenda.ordenarCatalogo('MOTIVO_CANCELACION', [{ id: 'a', versionEsperada: 1 }, { id: 'b', versionEsperada: 3 }], OP);
+    p = agenda.ordenarCatalogo('MOTIVO_CANCELACION', [{ id: 'a', versionEsperada: 1 }, { id: 'b', versionEsperada: 3 }]);
     r = await responder(es('PUT', '/agenda/catalogos/MOTIVO_CANCELACION/orden'));
-    expect(r.request.body).toEqual({ opId: OP, orden: [{ id: 'a', versionEsperada: 1 }, { id: 'b', versionEsperada: 3 }] });
+    expect(r.request.body).toEqual({ orden: [{ id: 'a', versionEsperada: 1 }, { id: 'b', versionEsperada: 3 }] });
     await p;
   });
 });

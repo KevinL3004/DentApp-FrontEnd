@@ -45,7 +45,7 @@ describe('Montos', () => {
     escribir(c, '0');
     f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
     await f.whenStable();
-    expect(servicio.guardarMontos).toHaveBeenCalledWith('250.00', '0.00', 4, expect.any(String));
+    expect(servicio.guardarMontos).toHaveBeenCalledWith('250.00', '0.00', 4);
     expect(store.recargar).toHaveBeenCalled();
   });
 
@@ -69,18 +69,6 @@ describe('Montos', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Otra persona cambió esto mientras lo editabas');
     expect(f.nativeElement.textContent).toContain('Cargar los datos nuevos');
-  });
-
-  it('I1: un reintento tras error de red reutiliza el opId', async () => {
-    servicio.guardarMontos.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue({});
-    const f = await crear();
-    const enviar = async () => {
-      f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
-      await f.whenStable();
-    };
-    await enviar();
-    await enviar();
-    expect(servicio.guardarMontos.mock.calls[1][3]).toBe(servicio.guardarMontos.mock.calls[0][3]);
   });
 
   it('M1: si recargar falla tras guardar, avisa y conserva lo escrito', async () => {

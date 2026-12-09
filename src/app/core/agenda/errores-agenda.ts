@@ -9,6 +9,7 @@ const POR_CODIGO: Record<string, string> = {
   DOCTOR_NO_VALIDO: 'Ese doctor ya no está disponible. Elige otro.',
   BLOQUEO_PASADO: 'No se puede bloquear un horario que ya pasó.',
   ACCION_NO_PERMITIDA: 'Solo el doctor o la encargada pueden hacer esto.',
+  RANGO_INVALIDO: 'Revisa las fechas: el rango no es válido.',
   ORDEN_INCOMPLETO: 'La lista cambió mientras la ordenabas. Cargamos la versión nueva; vuelve a intentarlo.',
   OP_ID_EN_USO: 'No se pudo guardar. Inténtalo de nuevo.',
   ID_INVALIDO: 'No se pudo guardar. Inténtalo de nuevo.',

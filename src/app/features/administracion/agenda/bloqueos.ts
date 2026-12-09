@@ -235,7 +235,7 @@ export class Bloqueos {
 
   protected async revalidar(b: Bloqueo): Promise<void> {
     try {
-      await this.agenda.revalidarBloqueo(b.id, this.intencion.para(JSON.stringify({ revalidar: b.id, v: b.version })).opId);
+      await this.agenda.revalidarBloqueo(b.id, b.version, this.intencion.para(JSON.stringify({ revalidar: b.id, v: b.version })).opId);
       this.intencion.concluir();
       this.snack.open('Listo, el bloqueo ya no choca con citas.', undefined, { duration: 5000 });
       await this.cargar();

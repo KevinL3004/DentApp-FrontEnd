@@ -79,14 +79,14 @@ describe('HorarioDoctores', () => {
     interno(f).definir();
     f.detectChanges();
     await interno(f).guardar();
-    expect(servicio.guardarHorarioDoctor).toHaveBeenCalledWith('d1', dias(), undefined, expect.any(String));
+    expect(servicio.guardarHorarioDoctor).toHaveBeenCalledWith('d1', dias(), undefined);
     expect(snack.open).toHaveBeenCalledWith('Horario de Dra. Ana guardado.', undefined, { duration: 5000 });
 
     store.config.update((c) => ({ ...c!, horariosDoctor: [{ doctorId: 'd1', dias: dias(), version: 6 }] }));
     f.detectChanges();
     await elegir(f, 'd1');
     await interno(f).guardar();
-    expect(servicio.guardarHorarioDoctor).toHaveBeenLastCalledWith('d1', dias(), 6, expect.any(String));
+    expect(servicio.guardarHorarioDoctor).toHaveBeenLastCalledWith('d1', dias(), 6);
   });
 
   it('muestra las citas que quedaron fuera de horario tras guardar', async () => {
@@ -126,7 +126,7 @@ describe('HorarioDoctores', () => {
     await vi.waitFor(() => expect(snack.open).toHaveBeenCalledWith('Ahora Dra. Ana usa el horario de la clínica.', undefined, { duration: 5000 }));
     expect(datos?.titulo).toBe('¿Usar el horario de la clínica?');
     expect(datos?.cuerpo).toContain('Las citas que ya tiene no se mueven.');
-    expect(servicio.quitarHorarioDoctor).toHaveBeenCalledWith('d1', 6, expect.any(String));
+    expect(servicio.quitarHorarioDoctor).toHaveBeenCalledWith('d1', 6);
     expect(store.recargar).toHaveBeenCalled();
   });
 

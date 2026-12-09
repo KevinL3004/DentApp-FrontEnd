@@ -6,7 +6,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
-import { Intencion } from '../../../core/agenda/intencion';
 import { esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { Aviso } from '../../../shared/aviso/aviso';
 import { centavosATexto, centavosDeApi, normalizarMonto, parsearMonto, TEXTO_ERROR_MONTO } from '../../../shared/util/moneda';
@@ -80,7 +79,6 @@ export class Montos implements ConCambios {
   protected readonly conflicto = signal(false);
   protected readonly sinActualizar = signal(false);
   protected readonly textoSinActualizar = TEXTO_GUARDADO_SIN_ACTUALIZAR;
-  private readonly intencion = new Intencion();
   private original = '';
   protected readonly version = computed(() => this.store.config()?.clinica.version);
 
@@ -126,9 +124,7 @@ export class Montos implements ConCambios {
     this.enCurso.set(true);
     try {
       const v = this.form.getRawValue();
-      const { opId } = this.intencion.para(JSON.stringify({ v, version }));
-      await this.agenda.guardarMontos(v.anticipo, v.cancelacion, version, opId);
-      this.intencion.concluir();
+      await this.agenda.guardarMontos(v.anticipo, v.cancelacion, version);
       this.snack.open('Montos guardados.', undefined, { duration: 5000 });
       if (await this.store.recargar()) this.reiniciar();
       else {

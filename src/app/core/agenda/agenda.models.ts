@@ -59,7 +59,8 @@ export interface DoctorAgenda {
 
 export interface ConfiguracionAgenda {
   clinica: ClinicaAgenda;
-  horarioClinica: HorarioClinica;
+  /** `null` si la clínica aún no tiene horario guardado (el contrato lo permite). */
+  horarioClinica: HorarioClinica | null;
   horariosDoctor: HorarioDoctor[];
   sillones: Sillon[];
   catalogos: Record<TipoCatalogo, EntradaCatalogo[]>;

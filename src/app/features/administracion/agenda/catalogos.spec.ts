@@ -62,7 +62,7 @@ describe('Catalogos', () => {
       { id: 'o2', versionEsperada: 1 },
       { id: 'o1', versionEsperada: 3 },
       { id: 'o3', versionEsperada: 1 },
-    ], expect.any(String));
+    ]);
   });
 
   it('rechaza un nombre repetido (sin mayúsculas ni tildes) sin llamar al API', async () => {

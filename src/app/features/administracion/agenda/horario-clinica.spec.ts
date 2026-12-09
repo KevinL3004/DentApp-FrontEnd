@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { HorarioClinica } from './horario-clinica';
@@ -47,7 +46,7 @@ describe('HorarioClinica', () => {
     guardar(f);
     await f.whenStable();
     f.detectChanges();
-    expect(servicio.guardarHorarioClinica).toHaveBeenCalledWith(dias(), 7, expect.any(String));
+    expect(servicio.guardarHorarioClinica).toHaveBeenCalledWith(dias(), 7);
     expect(store.recargar).toHaveBeenCalled();
     expect(texto(f)).toContain('Hay 1 cita que quedó fuera del nuevo horario');
     expect(texto(f)).toContain('Dra. Ana');
@@ -55,7 +54,7 @@ describe('HorarioClinica', () => {
   });
 
   it('no guarda un horario inválido y resume cuántos días revisar', async () => {
-    store.config.update((c) => ({ ...c!, horarioClinica: { ...c!.horarioClinica, dias: dias({ apertura: 1100 }) } }));
+    store.config.update((c) => ({ ...c!, horarioClinica: { dias: dias({ apertura: 1100 }), version: 7 } }));
     const f = await crear();
     guardar(f);
     f.detectChanges();
@@ -71,7 +70,7 @@ describe('HorarioClinica', () => {
   });
 
   it('avisa si todos los días están cerrados, sin bloquear', async () => {
-    store.config.update((c) => ({ ...c!, horarioClinica: { ...c!.horarioClinica, dias: [] } }));
+    store.config.update((c) => ({ ...c!, horarioClinica: { dias: [], version: 7 } }));
     const f = await crear();
     expect(texto(f)).toContain('Todos los días están cerrados.');
   });
@@ -84,19 +83,15 @@ describe('HorarioClinica', () => {
     expect(f.componentInstance.hayCambios()).toBe(true);
   });
 
-  it('I1: reintento tras timeout reutiliza el opId; si se edita el horario, usa otro', async () => {
-    servicio.guardarHorarioClinica.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue({ citasFueraDeHorario: [] });
+  it('horarioClinica null (el contrato lo permite): no falla al abrir y avisa al guardar sin llamar al API', async () => {
+    store.config.update((c) => ({ ...c!, horarioClinica: null }));
     const f = await crear();
+    expect(f.nativeElement.querySelectorAll('tbody tr')).toHaveLength(7);
     guardar(f);
     await f.whenStable();
-    guardar(f);
-    await f.whenStable();
-    expect(servicio.guardarHorarioClinica.mock.calls[1][2]).toBe(servicio.guardarHorarioClinica.mock.calls[0][2]);
-    (f.nativeElement as HTMLElement).querySelector<HTMLElement>('mat-slide-toggle button')!.click();
     f.detectChanges();
-    guardar(f);
-    await f.whenStable();
-    expect(servicio.guardarHorarioClinica.mock.calls[2][2]).not.toBe(servicio.guardarHorarioClinica.mock.calls[0][2]);
+    expect(servicio.guardarHorarioClinica).not.toHaveBeenCalled();
+    expect(texto(f)).toContain('El horario de la clínica no está disponible todavía.');
   });
 
   it('M1: si recargar falla tras guardar, avisa y no repinta el editor con datos viejos', async () => {
@@ -114,7 +109,7 @@ describe('HorarioClinica', () => {
   });
 
   it('M4: «Pausa desde» y «Pausa hasta» apuntan al mismo mensaje de error con aria-describedby', async () => {
-    store.config.update((c) => ({ ...c!, horarioClinica: { ...c!.horarioClinica, dias: dias({ pausaInicio: 780, pausaFin: 720 }) } }));
+    store.config.update((c) => ({ ...c!, horarioClinica: { dias: dias({ pausaInicio: 780, pausaFin: 720 }), version: 7 } }));
     const f = await crear();
     guardar(f);
     f.detectChanges();

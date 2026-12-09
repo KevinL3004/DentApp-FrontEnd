@@ -93,7 +93,7 @@ describe('Bloqueos', () => {
     f.detectChanges();
     expect(texto(f)).toContain('hay 1 cita en ese horario');
     expect(texto(f)).toContain('Paciente Prueba');
-    expect(servicio.revalidarBloqueo).toHaveBeenCalledWith('b1', expect.any(String));
+    expect(servicio.revalidarBloqueo).toHaveBeenCalledWith('b1', 4, expect.any(String));
   });
 
   it('I2: revalidar con 409 de versión recarga la lista y avisa con el texto de conflicto', async () => {

@@ -7,7 +7,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { AgendaConfigStore } from '../../../core/agenda/agenda-config.store';
 import { AgendaService } from '../../../core/agenda/agenda.service';
-import { Intencion } from '../../../core/agenda/intencion';
 import { CitaAfectada } from '../../../core/agenda/agenda.models';
 import { CONFLICTO_VERSION, ejecutarOConflicto, esConflictoVersion, mensajeErrorAgenda } from '../../../core/agenda/errores-agenda';
 import { DiaEditable, aApi, aEditable, validarHorario } from '../../../core/agenda/horario';
@@ -110,7 +109,6 @@ export class HorarioDoctores implements ConCambios {
   protected readonly afectadas = signal<CitaAfectada[]>([]);
   protected readonly sinActualizar = signal(false);
   protected readonly textoSinActualizar = TEXTO_GUARDADO_SIN_ACTUALIZAR;
-  private readonly intencion = new Intencion();
   private original = '';
 
   protected readonly activos = computed(() => (this.store.config()?.doctores ?? []).filter((d) => d.activo));
@@ -130,7 +128,7 @@ export class HorarioDoctores implements ConCambios {
 
   /** Carga el editor con el horario propio del doctor o, si no lo tiene, con una copia del de la clínica. */
   private cargarEditor(): void {
-    const dias = this.propio()?.dias ?? this.store.config()?.horarioClinica.dias ?? [];
+    const dias = this.propio()?.dias ?? this.store.config()?.horarioClinica?.dias ?? [];
     this.dias.set(aEditable(dias));
     this.original = JSON.stringify(this.dias());
     this.intentado.set(false);
@@ -176,9 +174,7 @@ export class HorarioDoctores implements ConCambios {
     try {
       const cuerpo = aApi(this.dias());
       const version = this.propio()?.version;
-      const { opId } = this.intencion.para(JSON.stringify({ id, cuerpo, version }));
-      const r = await this.agenda.guardarHorarioDoctor(id, cuerpo, version, opId);
-      this.intencion.concluir();
+      const r = await this.agenda.guardarHorarioDoctor(id, cuerpo, version);
       this.afectadas.set(r.citasFueraDeHorario ?? []);
       this.snack.open(`Horario de ${this.nombre()} guardado.`, undefined, { duration: 5000 });
       if (await this.store.recargar()) {
@@ -211,7 +207,7 @@ export class HorarioDoctores implements ConCambios {
           accion: 'Usar el de la clínica',
           ejecutar: () =>
             ejecutarOConflicto(
-              () => this.agenda.quitarHorarioDoctor(id, version, this.intencion.para(JSON.stringify({ quitar: id, version })).opId),
+              () => this.agenda.quitarHorarioDoctor(id, version),
               () => this.store.recargar(),
             ),
           mensajeError: (e: unknown) => mensajeErrorAgenda(e, NO_ENCONTRADO),
@@ -226,7 +222,6 @@ export class HorarioDoctores implements ConCambios {
           this.cargarEditor();
           return;
         }
-        this.intencion.concluir();
         this.afectadas.set(r.citasFueraDeHorario ?? []);
         this.snack.open(`Ahora ${nombre} usa el horario de la clínica.`, undefined, { duration: 5000 });
         if (await this.store.recargar()) {

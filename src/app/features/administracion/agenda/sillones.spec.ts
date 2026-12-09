@@ -62,7 +62,7 @@ describe('Sillones', () => {
     input.dispatchEvent(new Event('input'));
     f.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
     await f.whenStable();
-    expect(servicio.crearSillon).toHaveBeenCalledWith('Sillón 2', expect.any(String));
+    expect(servicio.crearSillon).toHaveBeenCalledWith('Sillón 2');
   });
 
   it('reactivar no pide confirmación y manda activo=true con la versión', async () => {
@@ -71,7 +71,7 @@ describe('Sillones', () => {
     const f = await crear();
     (f.nativeElement.querySelector('[aria-label="Reactivar Viejo"]') as HTMLButtonElement).click();
     await f.whenStable();
-    expect(servicio.cambiarEstadoSillon).toHaveBeenCalledWith('s9', true, 5, expect.any(String));
+    expect(servicio.cambiarEstadoSillon).toHaveBeenCalledWith('s9', true, 5);
   });
 
   const escribirYEnviar = async (f: { nativeElement: HTMLElement; whenStable(): Promise<unknown>; detectChanges(): void }, v: string) => {
@@ -82,17 +82,6 @@ describe('Sillones', () => {
     await f.whenStable();
     f.detectChanges();
   };
-
-  it('I1: tras un error de red el reintento reutiliza el opId; tras el éxito, el siguiente comando usa otro', async () => {
-    servicio.crearSillon.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue({});
-    const f = await crear();
-    await escribirYEnviar(f, 'Sillón 3');
-    await escribirYEnviar(f, 'Sillón 3');
-    const [op1, op2] = servicio.crearSillon.mock.calls.map((c) => c[1]);
-    expect(op2).toBe(op1);
-    await escribirYEnviar(f, 'Sillón 3');
-    expect(servicio.crearSillon.mock.calls[2][1]).not.toBe(op1);
-  });
 
   it('I2: reactivar con 409 de versión recarga la lista y avisa con el texto de conflicto', async () => {
     servicio.cambiarEstadoSillon.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { codigo: 'VERSION_DESACTUALIZADA' } }));
