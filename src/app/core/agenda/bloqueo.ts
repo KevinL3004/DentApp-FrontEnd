@@ -1,4 +1,4 @@
-import { diasEntre, instanteLocal, partesLocales, sumarDias } from '../../shared/util/fechas';
+import { diasEntre, hoyLocal, instanteLocal, partesLocales, sumarDias } from '../../shared/util/fechas';
 import { Bloqueo, DatosBloqueo, TipoBloqueo } from './agenda.models';
 
 export const TIPOS_BLOQUEO: { valor: Exclude<TipoBloqueo, 'GOOGLE'>; texto: string }[] = [
@@ -30,8 +30,12 @@ export type ErroresBloqueo = Partial<Record<CampoBloqueo, string>>;
 
 export const MAX_DETALLE = 120;
 
+/** El `fin` de un bloqueo no puede estar a más de 2 años (422 `FECHA_FUERA_DE_RANGO`); se usa 730 días, que nunca supera ese plazo. */
+export const MAX_DIAS_HORIZONTE = 730;
+export const TEXTO_FECHA_LEJANA = 'La fecha final no puede estar a más de 2 años desde hoy.';
+
 /** Valida (AG-78) y arma el cuerpo del API. Todo el día: «Hasta» es el último día incluido y `fin` = inicio del día siguiente. */
-export function construirBloqueo(v: ValoresBloqueo): { errores: ErroresBloqueo; datos: DatosBloqueo | null } {
+export function construirBloqueo(v: ValoresBloqueo, ahora = new Date()): { errores: ErroresBloqueo; datos: DatosBloqueo | null } {
   const e: ErroresBloqueo = {};
   if (!v.alcance) e.alcance = 'Elige el alcance.';
   if (v.alcance === 'DOCTOR' && !v.doctorId) e.doctorId = 'Elige un doctor.';
@@ -49,6 +53,7 @@ export function construirBloqueo(v: ValoresBloqueo): { errores: ErroresBloqueo; 
       e.horaHasta = 'La hora final debe ser después de la inicial.';
     }
   }
+  if (!e.hasta && v.hasta && diasEntre(hoyLocal(ahora), v.hasta) > MAX_DIAS_HORIZONTE) e.hasta = TEXTO_FECHA_LEJANA;
   if (Object.keys(e).length) return { errores: e, datos: null };
   return {
     errores: e,

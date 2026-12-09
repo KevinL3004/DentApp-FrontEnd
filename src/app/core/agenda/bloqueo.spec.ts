@@ -1,5 +1,5 @@
 import { Bloqueo } from './agenda.models';
-import { ValoresBloqueo, construirBloqueo, esTodoElDia, rangoConsulta, valoresDe } from './bloqueo';
+import { TEXTO_FECHA_LEJANA, ValoresBloqueo, construirBloqueo, esTodoElDia, rangoConsulta, valoresDe } from './bloqueo';
 
 const base: ValoresBloqueo = {
   alcance: 'CLINICA', doctorId: null, tipo: 'FERIADO', detalle: '', todoDia: true,
@@ -50,5 +50,27 @@ describe('bloqueo (AG-78)', () => {
     expect(rangoConsulta('2026-12-01', '2028-01-06')).toEqual({ error: 'El rango no puede ser mayor a 400 días.' });
     expect(rangoConsulta('2026-12-02', '2026-12-01')).toHaveProperty('error');
     expect(rangoConsulta('', '2026-12-01')).toHaveProperty('error');
+  });
+
+  it('horizonte: el fin no puede estar a más de 2 años (730 días); en el límite sí pasa', () => {
+    const ahora = new Date('2026-12-10T18:00:00Z');
+    const hasta = (fecha: string) => construirBloqueo({ ...base, desde: '2026-12-24', hasta: fecha }, ahora);
+    expect(hasta('2028-12-09').datos).not.toBeNull(); // hoy + 730 días
+    expect(hasta('2028-12-10').errores.hasta).toBe(TEXTO_FECHA_LEJANA);
+    expect(hasta('2028-12-10').datos).toBeNull();
+  });
+
+  it('todo instante enviado tiene segundos y milisegundos en 0 (si no, el servidor responde RANGO_INVALIDO)', () => {
+    const exacto = /:00\.000Z$/;
+    const a = construirBloqueo(base).datos!;
+    const b = construirBloqueo({ ...base, todoDia: false, hasta: '2026-12-24', horaDesde: 615, horaHasta: 1005 }).datos!;
+    for (const d of [a, b]) {
+      expect(d.inicio).toMatch(exacto);
+      expect(d.fin).toMatch(exacto);
+    }
+    const r = rangoConsulta('2026-12-01', '2026-12-31');
+    if ('error' in r) throw new Error(r.error);
+    expect(r.desde).toMatch(exacto);
+    expect(r.hasta).toMatch(exacto);
   });
 });

@@ -38,4 +38,15 @@ describe('errores de la agenda (spec §12)', () => {
     expect(esConflictoVersion(http(409, 'BLOQUEO_CON_CITAS'))).toBe(false);
     expect(esConflictoVersion(http(422, 'VERSION_DESACTUALIZADA'))).toBe(false);
   });
+
+  it('FECHA_FUERA_DE_RANGO y RANGO_INVALIDO tienen texto propio', () => {
+    expect(mensajeErrorAgenda(http(422, 'FECHA_FUERA_DE_RANGO'))).toContain('más de 2 años');
+    expect(mensajeErrorAgenda(http(422, 'RANGO_INVALIDO'))).toBe('Revisa las fechas: el rango no es válido.');
+  });
+
+  it('ERROR_INTERNO (500) muestra el texto genérico y nunca el mensaje del servidor', () => {
+    const t = mensajeErrorAgenda(new HttpErrorResponse({ status: 500, error: { statusCode: 500, codigo: 'ERROR_INTERNO', mensaje: 'Error interno' } }));
+    expect(t).toBe('Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos.');
+    expect(t).not.toContain('Error interno');
+  });
 });
