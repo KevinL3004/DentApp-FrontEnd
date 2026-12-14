@@ -105,6 +105,7 @@ const NO_EXISTE = 'Ese bloqueo ya no existe.';
                   <td data-etiqueta="Origen"><span class="chip">{{ f.origen }}</span></td>
                   <td data-etiqueta="Estado">
                     @if (f.b.conflicto) { <span class="chip chip--alerta"><dentapp-icon name="warning" /> Conflicto</span> }
+                    @else { <span class="apagado">Sin conflictos</span> }
                   </td>
                   <td class="accion-celda">
                     @if (f.pasado) { <span class="apagado">Ya pasó</span> }
