@@ -10,13 +10,15 @@ export interface ApiError {
   tiempoAgotado: boolean;
   /** Segundos de la cabecera Retry-After (429), si llegó. */
   reintentarEnS?: number;
+  /** `detalle` del 409/422 (solo ids y horas, sin textos libres); estructura sin validar. */
+  detalle?: unknown;
 }
 
 export const TIEMPO_AGOTADO = 'TIEMPO_AGOTADO';
 
 export function leerError(e: unknown): ApiError {
   if (e instanceof HttpErrorResponse) {
-    const cuerpo = e.error as { codigo?: unknown } | null;
+    const cuerpo = e.error as { codigo?: unknown; detalle?: unknown } | null;
     const codigo = typeof cuerpo?.codigo === 'string' ? cuerpo.codigo : undefined;
     const espera = Number(e.headers?.get('Retry-After'));
     return {
@@ -25,6 +27,7 @@ export function leerError(e: unknown): ApiError {
       red: e.status === 0,
       tiempoAgotado: e.status === 0 && e.statusText === TIEMPO_AGOTADO,
       reintentarEnS: Number.isFinite(espera) && espera > 0 ? Math.ceil(espera) : undefined,
+      detalle: cuerpo?.detalle,
     };
   }
   return { status: 0, red: true, tiempoAgotado: false };

@@ -22,6 +22,14 @@ describe('api-error', () => {
     expect(mensajeError(http(418, { codigo: 'RARO', mensaje: 'detalle técnico' }))).not.toContain('técnico');
   });
 
+  it('expone el detalle del 409/422 (ids y horas) y es undefined si no viene', () => {
+    const detalle = { citas: [{ id: 'c1', doctorId: 'd1' }] };
+    expect(leerError(http(409, { codigo: 'BLOQUEO_CON_CITAS', detalle })).detalle).toEqual(detalle);
+    expect(leerError(http(409, { codigo: 'VERSION_DESACTUALIZADA' })).detalle).toBeUndefined();
+    expect(leerError(http(0)).detalle).toBeUndefined();
+    expect(leerError(new Error('x')).detalle).toBeUndefined();
+  });
+
   it('429 usa el Retry-After real del servidor', () => {
     const con = (v: string) => new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': v }) });
     expect(mensajeError(con('30'))).toBe('Demasiados intentos. Espera 30 segundos e inténtalo de nuevo.');

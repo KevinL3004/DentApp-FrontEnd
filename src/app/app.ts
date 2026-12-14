@@ -9,6 +9,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
+import { enlacesMenu } from './core/navegacion';
 import { InactividadService } from './core/auth/inactividad.service';
 import type { InactividadDialogo } from './shared/dialogos/inactividad';
 import { Icon } from './shared/state/icon';
@@ -35,13 +36,7 @@ export class App {
     return !!u && this.auth.autenticado() && !u.debeCambiarPassword && !this.auth.codigosPendientes();
   });
 
-  protected readonly enlaces = computed(() => {
-    const rol = this.auth.usuario()?.rol;
-    const lista = [{ ruta: '/', texto: 'Inicio', exacto: true }];
-    if (rol === 'DOCTOR' || rol === 'ASISTENTE_ENCARGADA') lista.push({ ruta: '/administracion/usuarios', texto: 'Usuarios', exacto: false });
-    if (rol === 'DOCTOR') lista.push({ ruta: '/administracion/bitacora', texto: 'Bitácora', exacto: false });
-    return lista;
-  });
+  protected readonly enlaces = computed(() => enlacesMenu(this.auth.usuario()?.rol));
 
   private avisoInactividad: MatDialogRef<InactividadDialogo> | null = null;
   private abriendoAviso = false;
