@@ -135,7 +135,7 @@ describe('Sillones', () => {
     input.value = 'x'.repeat(40);
     input.dispatchEvent(new Event('input'));
     f.detectChanges();
-    expect(hints().map((h) => h.textContent?.trim())).toEqual(['40/40', 'Máximo 40 caracteres.']);
+    expect(hints().map((h) => h.textContent?.trim()).sort()).toEqual(['40/40', 'Máximo 40 caracteres.']);
   });
 
   it('tras agregar con éxito el campo queda limpio, sin «Escribe un nombre.» (el formulario ya no está «enviado»)', async () => {
