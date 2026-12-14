@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormsModule, NgForm, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleGroup, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
@@ -51,7 +51,7 @@ const DESACTIVAR: Record<TipoCatalogo, string> = {
     </mat-button-toggle-group>
 
     <form class="alta" (ngSubmit)="agregar()" novalidate>
-      <dentapp-campo #campo etiqueta="Nueva opción" [maxlength]="60" [control]="nuevo"
+      <dentapp-campo #campo etiqueta="Nueva opción" [maxlength]="60" [contador]="true" [control]="nuevo"
         [errores]="{ required: 'Escribe un nombre.', maxlength: 'Máximo 60 caracteres.', duplicado: duplicado }" />
       <button mat-flat-button type="submit" [attr.aria-disabled]="enCurso()">Agregar opción</button>
     </form>
@@ -100,6 +100,7 @@ export class Catalogos implements ConCambios {
   private readonly dialogo = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly campo = viewChild('campo', { read: ElementRef });
+  private readonly alta = viewChild(NgForm);
   private readonly grupo = viewChild(MatButtonToggleGroup);
 
   protected readonly duplicado = DUPLICADO;
@@ -132,6 +133,7 @@ export class Catalogos implements ConCambios {
     }
     this.tipo.set(t);
     this.nuevo.reset('');
+    this.alta()?.resetForm();
     this.error.set('');
   }
 
@@ -169,6 +171,8 @@ export class Catalogos implements ConCambios {
     try {
       await this.agenda.crearEntrada(this.tipo(), nombre);
       this.nuevo.reset('');
+      // NgForm sigue «enviado»: sin esto el campo vacío mostraría «Escribe un nombre.» y su región aria-live lo conservaría.
+      this.alta()?.resetForm();
       this.snack.open('Opción agregada.', undefined, { duration: 5000 });
       await this.refrescar();
       enfocar();

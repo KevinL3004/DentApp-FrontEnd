@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormsModule, NgForm, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -39,7 +39,7 @@ const CTX = { duplicado: DUPLICADO, noEncontrado: 'No encontramos este sillón.'
     <p class="texto-suave">Si tu clínica tiene varios sillones o consultorios, créalos aquí para que no se agenden dos citas en el mismo a la vez. Si no los necesitas, déjalo vacío: la agenda funciona solo por doctor.</p>
 
     <form class="alta" (ngSubmit)="agregar()" novalidate>
-      <dentapp-campo #campo etiqueta="Nombre del sillón" [maxlength]="40" [control]="nuevo"
+      <dentapp-campo #campo etiqueta="Nombre del sillón" [maxlength]="40" [contador]="true" [control]="nuevo"
         [errores]="{ required: 'Escribe un nombre.', maxlength: 'Máximo 40 caracteres.', duplicado: duplicado }" />
       <button mat-flat-button type="submit" [attr.aria-disabled]="enCurso()">Agregar sillón</button>
     </form>
@@ -89,6 +89,7 @@ export class Sillones implements ConCambios {
   private readonly dialogo = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly campo = viewChild('campo', { read: ElementRef });
+  private readonly alta = viewChild(NgForm);
 
   protected readonly duplicado = DUPLICADO;
   protected readonly nuevo = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(40)] });
@@ -125,6 +126,8 @@ export class Sillones implements ConCambios {
     try {
       await this.agenda.crearSillon(nombre);
       this.nuevo.reset('');
+      // NgForm sigue «enviado»: sin esto el campo vacío mostraría «Escribe un nombre.» y su región aria-live lo conservaría.
+      this.alta()?.resetForm();
       this.snack.open('Sillón agregado.', undefined, { duration: 5000 });
       await this.refrescar();
       this.enfocarCampo();

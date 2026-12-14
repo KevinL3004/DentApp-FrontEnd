@@ -90,7 +90,7 @@ const VACIO: ValoresBloqueo = { alcance: null, doctorId: null, tipo: null, detal
           <mat-error>{{ msg('tipo') }}</mat-error>
         </mat-form-field>
 
-        <dentapp-campo [etiqueta]="f.controls.tipo.value === 'OTRO' ? 'Detalle (obligatorio)' : 'Detalle (opcional)'" [maxlength]="maxDetalle" [control]="f.controls.detalle" />
+        <dentapp-campo [etiqueta]="f.controls.tipo.value === 'OTRO' ? 'Detalle (obligatorio)' : 'Detalle (opcional)'" [maxlength]="maxDetalle" [contador]="true" [control]="f.controls.detalle" />
 
         <div class="bloque"><mat-slide-toggle formControlName="todoDia">Todo el día</mat-slide-toggle></div>
 

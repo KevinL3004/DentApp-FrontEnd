@@ -141,4 +141,24 @@ describe('Catalogos', () => {
     await (f.componentInstance as unknown as Interno).elegir('MOTIVO_CANCELACION');
     expect(abrir).not.toHaveBeenCalled();
   });
+
+  it('tras agregar con éxito el campo queda limpio, sin «Escribe un nombre.» y con el contador en 0/60', async () => {
+    servicio.crearEntrada.mockResolvedValue({});
+    const f = await crear();
+    const form = f.nativeElement.querySelector('form')!;
+    form.dispatchEvent(new Event('submit'));
+    f.detectChanges();
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Escribe un nombre.');
+    const input = f.nativeElement.querySelector('input') as HTMLInputElement;
+    input.value = 'Radio';
+    input.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit'));
+    await f.whenStable();
+    f.detectChanges();
+    f.detectChanges();
+    expect(input.value).toBe('');
+    expect(f.nativeElement.textContent).not.toContain('Escribe un nombre.');
+    expect(f.nativeElement.textContent).toContain('0/60');
+  });
 });

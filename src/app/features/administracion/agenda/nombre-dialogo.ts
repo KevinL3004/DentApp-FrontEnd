@@ -35,7 +35,7 @@ export type ResultadoNombre = true | typeof CONFLICTO_VERSION;
   template: `
     <h2 mat-dialog-title>{{ datos.titulo }}</h2>
     <mat-dialog-content>
-      <dentapp-campo [etiqueta]="datos.etiqueta" [maxlength]="datos.maximo" [control]="nombre" [autofoco]="true"
+      <dentapp-campo [etiqueta]="datos.etiqueta" [maxlength]="datos.maximo" [contador]="true" [control]="nombre" [autofoco]="true"
         [errores]="{ required: 'Escribe un nombre.', maxlength: 'Máximo ' + datos.maximo + ' caracteres.', duplicado: datos.textoDuplicado }" />
       @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
     </mat-dialog-content>

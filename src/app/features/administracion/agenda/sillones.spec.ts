@@ -125,4 +125,31 @@ describe('Sillones', () => {
     await escribirYEnviar(f, 'Sillón 4');
     expect(snack.open).toHaveBeenCalledWith(expect.stringContaining('Guardado, pero no se pudo actualizar la lista'), 'Cerrar');
   });
+
+  it('muestra el contador n/40 (visual) y, al llegar al tope, el aviso «Máximo 40 caracteres.» para lectores de pantalla', async () => {
+    const f = await crear();
+    const hints = () => Array.from(f.nativeElement.querySelectorAll('mat-hint')) as HTMLElement[];
+    expect(hints().map((h) => h.textContent?.trim())).toEqual(['0/40']);
+    expect(hints()[0].getAttribute('aria-hidden')).toBe('true');
+    const input = f.nativeElement.querySelector('input') as HTMLInputElement;
+    input.value = 'x'.repeat(40);
+    input.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    expect(hints().map((h) => h.textContent?.trim()).sort()).toEqual(['40/40', 'Máximo 40 caracteres.']);
+  });
+
+  it('tras agregar con éxito el campo queda limpio, sin «Escribe un nombre.» (el formulario ya no está «enviado»)', async () => {
+    servicio.crearSillon.mockResolvedValue({});
+    const f = await crear();
+    const form = f.nativeElement.querySelector('form')!;
+    form.dispatchEvent(new Event('submit'));
+    f.detectChanges();
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Escribe un nombre.');
+    await escribirYEnviar(f, 'Sillón 9');
+    f.detectChanges();
+    f.detectChanges();
+    expect((f.nativeElement.querySelector('input') as HTMLInputElement).value).toBe('');
+    expect(f.nativeElement.textContent).not.toContain('Escribe un nombre.');
+  });
 });

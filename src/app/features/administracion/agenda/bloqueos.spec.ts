@@ -68,6 +68,12 @@ describe('Bloqueos', () => {
     expect(texto(f)).toContain('Conflicto');
   });
 
+  it('sin conflicto la columna Estado dice «Sin conflictos» (no queda la etiqueta «Estado:» vacía en la tarjeta de 360 px)', async () => {
+    const f = await crear([futuro()]);
+    const td = f.nativeElement.querySelector('td[data-etiqueta="Estado"]') as HTMLElement;
+    expect(td.textContent?.trim()).toBe('Sin conflictos');
+  });
+
   it('vacío: «No hay bloqueos en estas fechas.»', async () => {
     const f = await crear([]);
     expect(texto(f)).toContain('No hay bloqueos en estas fechas.');

@@ -49,6 +49,13 @@ let siguiente = 0;
       @if (ayuda()) {
         <mat-hint>{{ ayuda() }}</mat-hint>
       }
+      <!-- El contador es visual (aria-hidden): anunciarlo en cada tecla sería ruido; al llegar al tope se avisa una vez con texto. -->
+      @if (contador() && maxlength()) {
+        <mat-hint align="end" aria-hidden="true">{{ largo() }}/{{ maxlength() }}</mat-hint>
+      }
+      @if (contador() && maxlength() && largo() >= maxlength()!) {
+        <mat-hint class="sr-only">Máximo {{ maxlength() }} caracteres.</mat-hint>
+      }
       <mat-error>{{ mensaje() }}</mat-error>
     </mat-form-field>
   `,
@@ -65,6 +72,8 @@ export class Campo {
   readonly autocomplete = input<string | null>('off');
   readonly inputmode = input<string | null>(null);
   readonly maxlength = input<number | null>(null);
+  /** Muestra «n/máximo» bajo el campo: el atributo `maxlength` corta lo escrito sin avisar. */
+  readonly contador = input(false);
   readonly autocapitalize = input<string | null>(null);
   readonly patron = input<string | null>(null);
   readonly ayuda = input<string | null>(null);
@@ -82,6 +91,10 @@ export class Campo {
       const sub = this.control().events.subscribe(() => this.cdr.markForCheck());
       limpiar(() => sub.unsubscribe());
     });
+  }
+
+  protected largo(): number {
+    return this.control().value?.length ?? 0;
   }
 
   protected mensaje(): string {

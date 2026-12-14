@@ -42,6 +42,10 @@ body {
 // El offset de 2 px deja un hueco entre el anillo y el botón relleno (mismo color primario), así se distingue.
 .mat-mdc-button-base.mat-mdc-button-base:focus-visible { outline: 3px solid var(--dentapp-focus); outline-offset: 2px; }
 
+// El interruptor de Material no pinta un anillo de foco propio con contraste suficiente (WCAG 1.4.11 y 2.4.11):
+// se dibuja alrededor del control completo cuando su botón interno recibe el foco por teclado.
+.mat-mdc-slide-toggle:has(button:focus-visible) { outline: 3px solid var(--dentapp-focus); outline-offset: 2px; border-radius: var(--dentapp-radius-sm); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
