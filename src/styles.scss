@@ -4,32 +4,82 @@
 /* Tipografía local (offline): public/fonts/roboto/roboto.css, enlazada desde index.html con ruta relativa. */
 
 :root {
-  --dentapp-primary: #0b7480; --dentapp-on-primary: #ffffff; --dentapp-primary-container: #e3f2f3;
-  --dentapp-ink: #10303a; --dentapp-ink-muted: #48606a; --dentapp-bg: #f4f8f8; --dentapp-surface: #ffffff;
-  --dentapp-border: #6b8189; --dentapp-divider: #d5e0e2;
-  --dentapp-error: #a3262a; --dentapp-error-bg: #fdecec; --dentapp-warning: #b4530a; --dentapp-warning-bg: #fff6ee;
-  --dentapp-success: #1e6b3c; --dentapp-success-bg: #e7f4ec;
+  // Tokens semánticos (sistema de diseño v2): cada uno es light-dark(claro, oscuro) y sigue a `color-scheme`.
+  --dentapp-bg: light-dark(#f4f8f8, #0d1b1f);
+  --dentapp-surface: light-dark(#ffffff, #14262b);
+  --dentapp-surface-alt: light-dark(#e3f2f3, #0f3a41);
+  --dentapp-ink: light-dark(#10303a, #e4eef0);
+  --dentapp-ink-muted: light-dark(#48606a, #a9bec3);
+  --dentapp-border: light-dark(#6b8189, #7f989e);
+  --dentapp-divider: light-dark(#d5e0e2, #2c4248);
+  --dentapp-primary: light-dark(#0b7480, #5cc0cd);
+  --dentapp-on-primary: light-dark(#ffffff, #00262b);
+  --dentapp-success: light-dark(#1e6b3c, #6fd08f); --dentapp-success-bg: light-dark(#e7f4ec, #12301f);
+  --dentapp-warning: light-dark(#b4530a, #f0a15f); --dentapp-warning-bg: light-dark(#fff6ee, #33200f);
+  --dentapp-error: light-dark(#a3262a, #ff9a9d); --dentapp-error-bg: light-dark(#fdecec, #3a1618);
+  --dentapp-on-error: light-dark(#ffffff, #3a1618);
+  --dentapp-focus: light-dark(#0b7480, #7dd4e0);
+  // Alias de nombres anteriores y de la guía v2.
+  --dentapp-primary-container: var(--dentapp-surface-alt);
+  --dentapp-text: var(--dentapp-ink); --dentapp-text-muted: var(--dentapp-ink-muted); --dentapp-border-control: var(--dentapp-border);
   --dentapp-radius-sm: 8px; --dentapp-radius-md: 12px; --dentapp-radius-lg: 16px;
   --dentapp-space-1: 4px; --dentapp-space-2: 8px; --dentapp-space-3: 12px; --dentapp-space-4: 16px;
-  --dentapp-space-6: 24px; --dentapp-space-8: 32px;
-  --dentapp-content-max: 1120px; --dentapp-focus: #0b7480;
+  --dentapp-space-6: 24px; --dentapp-space-8: 32px; --dentapp-space-12: 48px;
+  --dentapp-content-max: 1120px;
 }
 
+// Tema: sin atributo o «sistema» sigue al dispositivo; `claro` / `oscuro` lo fuerzan (lo fija /tema.js y TemaService).
 html {
   height: 100%;
-  color-scheme: light;
+  color-scheme: light dark;
   @include mat.theme((
-    color: (primary: dentapp.$primary-palette, tertiary: dentapp.$tertiary-palette, theme-type: light),
+    color: (primary: dentapp.$primary-palette, tertiary: dentapp.$tertiary-palette, theme-type: color-scheme),
     typography: (plain-family: 'Roboto, system-ui, sans-serif', brand-family: 'Roboto, system-ui, sans-serif',
       bold-weight: 700, medium-weight: 500, regular-weight: 400),
-    density: -1,
+    density: 0,
   ));
-  // Botones principales de Material acordes a la identidad (radio 12 px).
+  // Los roles de Material se alinean con los tokens de DentApp (mismos hex en claro y oscuro).
+  --mat-sys-primary: var(--dentapp-primary);
+  --mat-sys-on-primary: var(--dentapp-on-primary);
+  --mat-sys-primary-container: var(--dentapp-surface-alt);
+  --mat-sys-on-primary-container: var(--dentapp-ink);
+  --mat-sys-secondary-container: var(--dentapp-surface-alt);
+  --mat-sys-on-secondary-container: var(--dentapp-ink);
+  --mat-sys-background: var(--dentapp-bg);
+  --mat-sys-on-background: var(--dentapp-ink);
+  --mat-sys-surface: var(--dentapp-surface);
+  --mat-sys-surface-bright: var(--dentapp-surface);
+  --mat-sys-surface-container-lowest: var(--dentapp-surface);
+  --mat-sys-surface-container-low: var(--dentapp-surface);
+  --mat-sys-surface-container: var(--dentapp-surface);
+  --mat-sys-surface-container-high: var(--dentapp-surface);
+  --mat-sys-surface-container-highest: var(--dentapp-surface-alt);
+  --mat-sys-surface-variant: var(--dentapp-surface-alt);
+  --mat-sys-on-surface: var(--dentapp-ink);
+  --mat-sys-on-surface-variant: var(--dentapp-ink-muted);
+  --mat-sys-outline: var(--dentapp-border);
+  --mat-sys-outline-variant: var(--dentapp-divider);
+  --mat-sys-error: var(--dentapp-error);
+  --mat-sys-on-error: var(--dentapp-on-error);
+  --mat-sys-error-container: var(--dentapp-error-bg);
+  --mat-sys-on-error-container: var(--dentapp-ink);
+  --mat-sys-inverse-surface: var(--dentapp-surface-alt);
+  --mat-sys-inverse-on-surface: var(--dentapp-ink);
+  --mat-sys-inverse-primary: var(--dentapp-primary);
+  // Botones: outline por defecto, radio 12; relleno solo con mat-flat-button (una acción principal).
   --mat-button-filled-container-shape: var(--dentapp-radius-md);
+  --mat-button-outlined-container-shape: var(--dentapp-radius-md);
   --mat-button-text-container-shape: var(--dentapp-radius-md);
+  --mat-button-outlined-outline-color: var(--dentapp-primary);
+  --mat-button-outlined-label-text-color: var(--dentapp-primary);
+  // Tarjetas: sin sombra, borde divider.
   --mat-card-outlined-container-shape: var(--dentapp-radius-md);
   --mat-card-outlined-outline-color: var(--dentapp-divider);
+  --mat-card-outlined-container-color: var(--dentapp-surface);
+  --mat-dialog-container-color: var(--dentapp-surface);
 }
+html[data-tema='claro'] { color-scheme: light; }
+html[data-tema='oscuro'] { color-scheme: dark; }
 
 body {
   margin: 0; height: 100%;
@@ -52,14 +102,19 @@ body {
 
 /* ---------- Utilidades compartidas de pantallas (acceso, formularios, tablas) ---------- */
 .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-h1.titulo { margin: 0 0 var(--dentapp-space-2); font-size: 1.75rem; line-height: 2.25rem; font-weight: 500; outline: none; }
-h2.subtitulo { margin: 0 0 var(--dentapp-space-2); font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
+h1.titulo { margin: 0 0 var(--dentapp-space-4); font-size: 1.5rem; line-height: 2rem; font-weight: 500; outline: none; }
+h2.subtitulo { margin: 0 0 var(--dentapp-space-2); font-size: 1.125rem; line-height: 1.625rem; font-weight: 500; }
+@media (min-width: 768px) { h1.titulo { font-size: 1.75rem; line-height: 2.25rem; } }
 .texto-suave { color: var(--dentapp-ink-muted); margin: 0 0 var(--dentapp-space-4); }
 .pila { display: flex; flex-direction: column; gap: var(--dentapp-space-4); }
 .fila-acciones { display: flex; flex-wrap: wrap; gap: var(--dentapp-space-3); align-items: center; }
 .fila-acciones--fin { justify-content: flex-end; }
 .btn-ancho { inline-size: 100%; }
-button[mat-flat-button], button[mat-stroked-button], a[mat-flat-button], a[mat-stroked-button] { min-block-size: 44px; }
+// Botones: 44 px mínimo (también los de texto, aunque no se vea el borde).
+.mat-mdc-button-base:not(.mat-mdc-icon-button) { min-block-size: 44px; }
+// Neutral (acciones secundarias de tabla) y destructivo en pantalla: outline con otro color; el relleno `error` solo va en el diálogo de confirmar.
+.btn-neutro { --mat-button-outlined-outline-color: var(--dentapp-border); --mat-button-outlined-label-text-color: var(--dentapp-ink); --mat-button-outlined-state-layer-color: var(--dentapp-ink); }
+.btn-peligro { --mat-button-outlined-outline-color: var(--dentapp-error); --mat-button-outlined-label-text-color: var(--dentapp-error); --mat-button-outlined-state-layer-color: var(--dentapp-error); }
 .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
 
 .acceso { display: flex; flex-direction: column; align-items: center; gap: var(--dentapp-space-6); box-sizing: border-box; }
@@ -76,11 +131,12 @@ button[mat-flat-button], button[mat-stroked-button], a[mat-flat-button], a[mat-s
 table.tabla { inline-size: 100%; border-collapse: collapse; }
 table.tabla caption { text-align: start; }
 table.tabla th { text-align: start; font-weight: 500; color: var(--dentapp-ink-muted); font-size: 0.875rem; padding: var(--dentapp-space-2) var(--dentapp-space-3); border-block-end: 1px solid var(--dentapp-divider); }
-table.tabla td { padding: var(--dentapp-space-3); border-block-end: 1px solid var(--dentapp-divider); vertical-align: top; }
+table.tabla td { padding: var(--dentapp-space-3); border-block-end: 1px solid var(--dentapp-divider); vertical-align: middle; }
+table.tabla tbody tr { min-block-size: 56px; }
 @media (max-width: 767px) {
   table.tabla, table.tabla tbody, table.tabla tr, table.tabla td { display: block; }
   table.tabla thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  table.tabla tr { background: var(--dentapp-surface); border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); margin-block-end: var(--dentapp-space-3); padding: var(--dentapp-space-2) 0; }
+  table.tabla tr { background: var(--dentapp-surface); border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); margin-block-end: var(--dentapp-space-3); padding: var(--dentapp-space-3) 0; }
   table.tabla td { border: 0; padding: var(--dentapp-space-1) var(--dentapp-space-4); }
   table.tabla td[data-etiqueta]::before { content: attr(data-etiqueta) ': '; color: var(--dentapp-ink-muted); font-size: 0.875rem; }
 }

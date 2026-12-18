@@ -11,6 +11,7 @@ import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { enlacesMenu } from './core/navegacion';
 import { InactividadService } from './core/auth/inactividad.service';
+import { TemaService } from './core/tema/tema.service';
 import type { InactividadDialogo } from './shared/dialogos/inactividad';
 import { Icon } from './shared/state/icon';
 import { State } from './shared/state/state';
@@ -42,6 +43,8 @@ export class App {
   private abriendoAviso = false;
 
   constructor() {
+    // Se crea al arrancar para que el tema valga también en login/MFA.
+    inject(TemaService);
     effect(() => {
       if (this.inactividad.avisoVisible()) {
         void this.abrirAvisoInactividad();
