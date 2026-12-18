@@ -113,7 +113,7 @@ class PaginadorEs extends MatPaginatorIntl {
         </div>
         @if (rangoInvalido()) { <dentapp-aviso kind="error" rol="alert">La fecha final no puede ser anterior a la inicial.</dentapp-aviso> }
         <div class="fila-acciones" style="margin-block: var(--dentapp-space-3)">
-          <button mat-flat-button type="submit">Aplicar filtros</button>
+          <button mat-stroked-button type="submit">Aplicar filtros</button>
           <button mat-button type="button" (click)="limpiar()">Limpiar</button>
         </div>
       </form>

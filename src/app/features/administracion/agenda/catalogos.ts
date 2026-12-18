@@ -53,7 +53,7 @@ const DESACTIVAR: Record<TipoCatalogo, string> = {
     <form class="alta" (ngSubmit)="agregar()" novalidate>
       <dentapp-campo #campo etiqueta="Nueva opción" [maxlength]="60" [contador]="true" [control]="nuevo"
         [errores]="{ required: 'Escribe un nombre.', maxlength: 'Máximo 60 caracteres.', duplicado: duplicado }" />
-      <button mat-flat-button type="submit" [attr.aria-disabled]="enCurso()">Agregar opción</button>
+      <button mat-stroked-button type="submit" [attr.aria-disabled]="enCurso()">Agregar opción</button>
     </form>
     @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
     <p class="sr-only" aria-live="polite">{{ anuncio() }}</p>
@@ -71,13 +71,13 @@ const DESACTIVAR: Record<TipoCatalogo, string> = {
             </td>
             <td class="accion-celda">
               <div class="acciones">
-                <button mat-stroked-button type="button" [id]="'subir-' + e.id" [attr.aria-label]="'Subir «' + e.nombre + '»'" [disabled]="i === 0 || enCurso()" (click)="mover(e, -1)"><dentapp-icon name="arrow_upward" /></button>
-                <button mat-stroked-button type="button" [id]="'bajar-' + e.id" [attr.aria-label]="'Bajar «' + e.nombre + '»'" [disabled]="ultimo || enCurso()" (click)="mover(e, 1)"><dentapp-icon name="arrow_downward" /></button>
-                <button mat-stroked-button type="button" [id]="'renombrar-' + e.id" [attr.aria-label]="'Renombrar «' + e.nombre + '»'" (click)="renombrar(e)">Renombrar</button>
+                <button mat-stroked-button class="btn-neutro" type="button" [id]="'subir-' + e.id" [attr.aria-label]="'Subir «' + e.nombre + '»'" [disabled]="i === 0 || enCurso()" (click)="mover(e, -1)"><dentapp-icon name="arrow_upward" /></button>
+                <button mat-stroked-button class="btn-neutro" type="button" [id]="'bajar-' + e.id" [attr.aria-label]="'Bajar «' + e.nombre + '»'" [disabled]="ultimo || enCurso()" (click)="mover(e, 1)"><dentapp-icon name="arrow_downward" /></button>
+                <button mat-stroked-button class="btn-neutro" type="button" [id]="'renombrar-' + e.id" [attr.aria-label]="'Renombrar «' + e.nombre + '»'" (click)="renombrar(e)">Renombrar</button>
                 @if (e.activo) {
-                  <button mat-stroked-button type="button" [id]="'estado-' + e.id" [attr.aria-label]="'Desactivar «' + e.nombre + '»'" (click)="desactivar(e)">Desactivar</button>
+                  <button mat-stroked-button class="btn-peligro" type="button" [id]="'estado-' + e.id" [attr.aria-label]="'Desactivar «' + e.nombre + '»'" (click)="desactivar(e)">Desactivar</button>
                 } @else {
-                  <button mat-stroked-button type="button" [id]="'estado-' + e.id" [attr.aria-label]="'Activar «' + e.nombre + '»'" (click)="activar(e)">Activar</button>
+                  <button mat-stroked-button class="btn-neutro" type="button" [id]="'estado-' + e.id" [attr.aria-label]="'Activar «' + e.nombre + '»'" (click)="activar(e)">Activar</button>
                 }
               </div>
             </td>

@@ -50,7 +50,7 @@ const NO_EXISTE = 'Ese bloqueo ya no existe.';
   template: `
     <div class="cabecera">
       <h1 class="titulo" tabindex="-1">Bloqueos</h1>
-      <button mat-flat-button type="button" (click)="abrir(null)"><dentapp-icon name="add" /> Nuevo bloqueo</button>
+      <button mat-stroked-button type="button" (click)="abrir(null)"><dentapp-icon name="add" /> Nuevo bloqueo</button>
     </div>
     <p class="texto-suave">Un bloqueo cierra un rango de horas para toda la clínica o para un doctor: feriados, vacaciones, cursos.</p>
 

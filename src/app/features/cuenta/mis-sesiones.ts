@@ -50,7 +50,7 @@ import { fechaHora, hace } from '../../shared/util/fechas';
                   </div>
                 </div>
                 @if (!s.actual) {
-                  <button mat-stroked-button type="button" [attr.aria-label]="'Cerrar la sesión de ' + nombre(s)" (click)="cerrar(s)">Cerrar</button>
+                  <button mat-stroked-button class="btn-neutro" type="button" [attr.aria-label]="'Cerrar la sesión de ' + nombre(s)" (click)="cerrar(s)">Cerrar</button>
                 }
               </mat-card>
             </li>
@@ -58,7 +58,7 @@ import { fechaHora, hace } from '../../shared/util/fechas';
         </ul>
         <div class="fila-acciones">
           <button mat-stroked-button type="button" (click)="cerrarEsta()">Cerrar sesión</button>
-          <button mat-stroked-button type="button" (click)="cerrarTodas()">Cerrar sesión en todos los dispositivos</button>
+          <button mat-stroked-button class="btn-peligro" type="button" (click)="cerrarTodas()">Cerrar sesión en todos los dispositivos</button>
         </div>
       }
     </div>
