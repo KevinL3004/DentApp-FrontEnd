@@ -36,6 +36,7 @@ type Fase = 'terminada' | 'no-habilitado' | 'caducado' | 'en-curso' | 'fallida' 
   selector: 'dentapp-google',
   imports: [NgTemplateOutlet, MatButtonModule, MatFormFieldModule, MatProgressBarModule, MatRadioModule, MatSelectModule, RouterLink, Aviso, Icon, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:pageshow)': 'alMostrarPagina($event)' },
   styles: `
     :host { display: block; max-inline-size: 960px; }
     .pila > * { margin: 0; }
@@ -190,7 +191,7 @@ type Fase = 'terminada' | 'no-habilitado' | 'caducado' | 'en-curso' | 'fallida' 
 
                 @if (errorGuardar()) { <dentapp-aviso kind="error" rol="alert">{{ errorGuardar() }}</dentapp-aviso> }
                 <div class="fila-acciones">
-                  <button mat-stroked-button type="button" [attr.aria-disabled]="guardando()" (click)="importar()">{{ guardando() ? 'Iniciando…' : 'Importar eventos' }}</button>
+                  <button mat-flat-button type="button" [attr.aria-disabled]="guardando()" (click)="importar()">{{ guardando() ? 'Iniciando…' : 'Importar eventos' }}</button>
                   <button mat-stroked-button type="button" (click)="actualizarLista()">Actualizar lista</button>
                   <button mat-button type="button" (click)="desconectar()">Desconectar</button>
                 </div>
@@ -205,7 +206,7 @@ type Fase = 'terminada' | 'no-habilitado' | 'caducado' | 'en-curso' | 'fallida' 
                 <mat-progress-bar mode="indeterminate" aria-label="Importando eventos de Google" />
                 <p>Importando tus eventos de Google. Puedes seguir usando DentApp: esta pantalla se actualiza sola.</p>
                 @if (importacion().importados > 0) { <p class="nota">Hasta ahora: {{ importacion().importados }} {{ importacion().importados === 1 ? 'evento importado' : 'eventos importados' }}.</p> }
-                <div class="fila-acciones"><button mat-stroked-button type="button" (click)="desconectar()">Cancelar importación</button></div>
+                <div class="fila-acciones"><button mat-stroked-button class="btn-peligro" type="button" (click)="desconectar()">Cancelar importación</button></div>
               </section>
             }
 
@@ -215,7 +216,7 @@ type Fase = 'terminada' | 'no-habilitado' | 'caducado' | 'en-curso' | 'fallida' 
               </dentapp-aviso>
               @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
               <div class="fila-acciones">
-                <button mat-stroked-button type="button" [attr.aria-disabled]="reintentando()" (click)="reintentar()">{{ reintentando() ? 'Reintentando…' : 'Reintentar importación' }}</button>
+                <button mat-flat-button type="button" [attr.aria-disabled]="reintentando()" (click)="reintentar()">{{ reintentando() ? 'Reintentando…' : 'Reintentar importación' }}</button>
                 <button mat-button type="button" (click)="desconectar()">Desconectar</button>
               </div>
             }
@@ -313,6 +314,11 @@ export class Google {
     });
     this.leerRegreso();
     void this.cargar();
+  }
+
+  /** Al volver con el botón «atrás» desde Google la página puede salir de la caché (bfcache) con «Abriendo Google…» pegado. */
+  protected alMostrarPagina(ev: PageTransitionEvent): void {
+    if (ev.persisted) this.conectando.set(false);
   }
 
   /** Regreso de Google: `?resultado=` (lista cerrada) se muestra y se quita de la URL. */

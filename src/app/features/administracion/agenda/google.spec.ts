@@ -338,14 +338,41 @@ describe('Google (importación única)', () => {
       await vi.waitFor(() => expect(snack.open).toHaveBeenCalledWith('Google desconectado.', undefined, { duration: 5000 }));
     });
 
-    it('estilo v2: «Conectar con Google» es el único botón relleno; conectado, todo es de contorno', async () => {
+    it('estilo v2: sin conectar, «Conectar con Google» es la única acción rellena', async () => {
       const f = await crear(nunca());
-      expect(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')).toHaveLength(1);
+      const rellenos = Array.from(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')) as HTMLElement[];
+      expect(rellenos.map((b) => b.textContent?.trim())).toEqual(['Conectar con Google']);
     });
 
-    it('estilo v2: elegir calendarios solo tiene botones de contorno o de texto', async () => {
+    it('estilo v2: al elegir calendarios la acción rellena es «Importar eventos»; el resto, de contorno', async () => {
       const f = await crear(conectado());
-      expect(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')).toHaveLength(0);
+      const rellenos = Array.from(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')) as HTMLElement[];
+      expect(rellenos.map((b) => b.textContent?.trim().replace(/\s+/g, ' '))).toEqual(['Importar eventos']);
+    });
+
+    it('estilo v2: fallida, «Reintentar importación» rellena; en curso, «Cancelar importación» es de peligro (contorno)', async () => {
+      const f = await crear(conImportacion('FALLIDA'));
+      expect((Array.from(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')) as HTMLElement[]).map((b) => b.textContent?.trim())).toEqual(['Reintentar importación']);
+    });
+
+    it('«Cancelar importación» lleva la clase btn-peligro', async () => {
+      const f = await crear(conImportacion('EN_CURSO'));
+      expect(boton(f, 'Cancelar importación')!.classList.contains('btn-peligro')).toBe(true);
+    });
+
+    it('bfcache: al volver con la página restaurada, «Abriendo Google…» se reinicia', async () => {
+      servicio.iniciarConexion.mockResolvedValue('https://accounts.google.com/o/oauth2/v2/auth?x=1');
+      const f = await crear(nunca());
+      boton(f, 'Conectar con Google')!.click();
+      await f.whenStable();
+      f.detectChanges();
+      expect(texto(f)).toContain('Abriendo Google…');
+      const ev = new Event('pageshow') as Event & { persisted: boolean };
+      Object.defineProperty(ev, 'persisted', { value: true });
+      window.dispatchEvent(ev);
+      f.detectChanges();
+      expect(texto(f)).not.toContain('Abriendo Google…');
+      expect(boton(f, 'Conectar con Google')).toBeTruthy();
     });
   });
 

@@ -7,8 +7,6 @@ export interface CalendarioGoogle {
   id: string;
   nombre: string;
   principal?: boolean;
-  /** El calendario elegido ya no existe o no se puede leer en Google. */
-  noDisponible?: boolean;
 }
 
 export interface ConexionGoogle {
