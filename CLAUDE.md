@@ -66,6 +66,9 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 - Accesibilidad WCAG 2.2 AA: etiquetas visibles, foco visible, estado nunca indicado solo por color.
 - Mantén el override `sass-embedded` 1.97.0: la Mac de desarrollo usa macOS 12 (ver README para la condición de retiro).
 
+## Despliegue (decidido por Kevin el 2026-12-17)
+Render Static Site (`render.yaml`: reescritura SPA a `index.html`, CSP estricta con `connect-src` solo a `https://api.<DOMINIO>`, HSTS, `no-store` en `index.html`/`config.json`) detrás de Cloudflare; elegido sobre Cloudflare Pages por usar el mismo proveedor y flujo que la API. `npm run build:render` = `ng build` + `scripts/generar-config.mjs`, que escribe `config.json` desde `API_URL` (falla si no es https). `<DOMINIO>` pendiente: se sustituye en `render.yaml` antes de aplicar el Blueprint. Guía: `DentApp-BackEnd/docs/despliegue.md`.
+
 ## Sistema de diseño v2 y temas (2026-12-17, pedido de Kevin)
 - Minimalista: botones **outline por defecto** (`mat-stroked-button`, borde y texto `primary`); **una sola acción rellena** (`mat-flat-button`) por pantalla o diálogo, la que completa la tarea. Cancelar/terciarias en texto (`mat-button`). Acciones secundarias de tabla: `class="btn-neutro"`; destructivas en pantalla: `class="btn-peligro"` (outline `error`); el relleno `error` solo dentro del diálogo de confirmar. Densidad `0`, tarjetas sin sombra con borde `divider`, filas de tabla de 56 px, 44 px de área táctil.
 - Temas **Sistema (por defecto) / Claro / Oscuro** en Cuenta → Apariencia (`/cuenta/apariencia`, `mat-radio-group`, cambio inmediato). Preferencia solo en el dispositivo: `localStorage['dentapp.tema']` = `sistema|claro|oscuro`; nunca va al servidor y no se borra al cerrar sesión. `public/tema.js` (externo, CSP `script-src 'self'`) fija `data-tema` en `<html>` antes de pintar; `core/tema/tema.service.ts` lo mantiene (cambios en vivo, otras pestañas, anuncio «Tema oscuro activado.»).

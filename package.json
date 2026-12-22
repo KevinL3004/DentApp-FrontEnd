@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve --port 8080",
     "build": "ng build",
+    "build:render": "ng build && node scripts/generar-config.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
