@@ -32,7 +32,7 @@ describe('rutas de /administracion/agenda/*', () => {
   it('las seis pestañas existen bajo `administracion` (con su guard de rol) y /agenda redirige a Horario', () => {
     expect(admin.canActivate?.length).toBeGreaterThan(0);
     const hijas = agenda.children!.map((r) => r.path);
-    expect(hijas).toEqual(['', 'horario', 'doctores', 'bloqueos', 'sillones', 'montos', 'catalogos']);
+    expect(hijas).toEqual(['', 'horario', 'doctores', 'bloqueos', 'sillones', 'montos', 'catalogos', 'google']);
     expect(agenda.children![0].redirectTo).toBe('horario');
   });
 
