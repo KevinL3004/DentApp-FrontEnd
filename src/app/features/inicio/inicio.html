@@ -14,7 +14,7 @@
       @if (status() !== 'config-error') {
         <button
           type="button"
-          [matButton]="status() === 'error' ? 'filled' : 'text'"
+          [matButton]="status() === 'error' ? 'outlined' : 'text'"
           [disabled]="status() === 'loading'"
           disabledInteractive
           (click)="retry()"
