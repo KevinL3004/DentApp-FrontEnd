@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-/** Mi cuenta: una sola ruta con tres secciones (Mis datos, Contraseña, Mis sesiones). */
+/** Mi cuenta: una sola ruta con cuatro secciones (Mis datos, Contraseña, Mis sesiones, Apariencia). */
 @Component({
   selector: 'dentapp-cuenta',
   imports: [MatTabsModule, RouterLink, RouterLinkActive, RouterOutlet],
@@ -22,5 +22,6 @@ export class Cuenta {
     { ruta: 'datos', texto: 'Mis datos' },
     { ruta: 'password', texto: 'Contraseña' },
     { ruta: 'sesiones', texto: 'Mis sesiones' },
+    { ruta: 'apariencia', texto: 'Apariencia' },
   ];
 }

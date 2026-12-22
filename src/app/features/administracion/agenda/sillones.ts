@@ -41,7 +41,7 @@ const CTX = { duplicado: DUPLICADO, noEncontrado: 'No encontramos este sillón.'
     <form class="alta" (ngSubmit)="agregar()" novalidate>
       <dentapp-campo #campo etiqueta="Nombre del sillón" [maxlength]="40" [contador]="true" [control]="nuevo"
         [errores]="{ required: 'Escribe un nombre.', maxlength: 'Máximo 40 caracteres.', duplicado: duplicado }" />
-      <button mat-flat-button type="submit" [attr.aria-disabled]="enCurso()">Agregar sillón</button>
+      <button mat-stroked-button type="submit" [attr.aria-disabled]="enCurso()">Agregar sillón</button>
     </form>
     @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
 
@@ -68,11 +68,11 @@ const CTX = { duplicado: DUPLICADO, noEncontrado: 'No encontramos este sillón.'
               </td>
               <td class="accion-celda">
                 <div class="acciones">
-                  <button mat-stroked-button type="button" [id]="'renombrar-' + s.id" [attr.aria-label]="'Renombrar ' + s.nombre" (click)="renombrar(s)">Renombrar</button>
+                  <button mat-stroked-button class="btn-neutro" type="button" [id]="'renombrar-' + s.id" [attr.aria-label]="'Renombrar ' + s.nombre" (click)="renombrar(s)">Renombrar</button>
                   @if (s.activo) {
-                    <button mat-stroked-button type="button" [id]="'estado-' + s.id" [attr.aria-label]="'Desactivar ' + s.nombre" (click)="desactivar(s)">Desactivar</button>
+                    <button mat-stroked-button class="btn-peligro" type="button" [id]="'estado-' + s.id" [attr.aria-label]="'Desactivar ' + s.nombre" (click)="desactivar(s)">Desactivar</button>
                   } @else {
-                    <button mat-stroked-button type="button" [id]="'estado-' + s.id" [attr.aria-label]="'Reactivar ' + s.nombre" (click)="reactivar(s)">Reactivar</button>
+                    <button mat-stroked-button class="btn-neutro" type="button" [id]="'estado-' + s.id" [attr.aria-label]="'Reactivar ' + s.nombre" (click)="reactivar(s)">Reactivar</button>
                   }
                 </div>
               </td>

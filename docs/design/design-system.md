@@ -36,7 +36,7 @@ Tokens CSS (definir en `:root`, única fuente; los componentes consumen `var(--d
  --dentapp-space-1:4px; --dentapp-space-2:8px; --dentapp-space-3:12px; --dentapp-space-4:16px; --dentapp-space-6:24px; --dentapp-space-8:32px;
  --dentapp-content-max:1120px; --dentapp-focus:#0B7480; }
 ```
-Modo oscuro: fuera de alcance por ahora (declarar `color-scheme: light`).
+**Actualización v2 (2026-12-17):** los tokens se definen con `light-dark(claro, oscuro)` y `html { color-scheme: light dark }` (`theme-type: color-scheme`, `density: 0`); `html[data-tema='claro'|'oscuro']` fuerza el esquema. Valores oscuros: primario `#5CC0CD`, on-primary `#00262B`, bg `#0D1B1F`, surface `#14262B`, surface-alt `#0F3A41`, ink `#E4EEF0`, ink-muted `#A9BEC3`, border `#7F989E`, divider `#2C4248`, error `#FF9A9D`, warning `#F0A15F`, success `#6FD08F`, foco `#7DD4E0`. Botones: outline por defecto y una sola acción rellena por pantalla (ver CLAUDE.md). Fuente completa: especificación v2 aprobada por el CTO.
 
 ## 3. Layout base (shell)
 - `mat-toolbar` 64 px (56 px en <768), fondo `--dentapp-surface`, borde inferior 1 px `--dentapp-divider`, marca a la izquierda, `h1` solo en el contenido (la marca es `<a>` a `/`, no encabezado).

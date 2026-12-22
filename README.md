@@ -32,6 +32,9 @@ Para cambiarla edita `config.json` en el servidor estático sin recompilar. Regl
 ## Modo local
 El backend solo permite el origen `http://localhost:8080` (CORS). **El modo local es `npm start`** (dev server en 8080, con fallback a `index.html` en rutas profundas y recarga en caliente). No sirvas el build con `python3 -m http.server`: no hace fallback y las rutas profundas (`/cuenta/sesiones`, `/administracion/usuarios`…) dan 404 al recargar. En un servidor real configura siempre el fallback a `index.html`.
 
+## Despliegue en Render
+`render.yaml` define el Static Site. Build: `npm ci && npm run build:render` (`API_URL=https://api.<DOMINIO>/api/v1` se escribe en `config.json`). Ver `DentApp-BackEnd/docs/despliegue.md`.
+
 ## Cabeceras del servidor en producción
 El build **no tiene scripts inline** (`inlineCritical: false` en `angular.json`, que evita el script de carga diferida de CSS): basta `script-src 'self'`, sin hashes ni nonces. El servidor que sirva la SPA debe enviar estas cabeceras:
 ```
