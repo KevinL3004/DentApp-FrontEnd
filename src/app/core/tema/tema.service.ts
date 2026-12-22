@@ -52,10 +52,7 @@ export class TemaService {
 
   constructor() {
     this.aplicar();
-    this.consulta?.addEventListener('change', (e) => {
-      this.sistemaOscuro.set(e.matches);
-      this.aplicar();
-    });
+    this.escucharSistema();
     // Otra pestaña cambió el tema: se sigue sin recargar.
     this.doc.defaultView?.addEventListener('storage', (e) => {
       if (e.key === CLAVE_TEMA) {
@@ -72,6 +69,18 @@ export class TemaService {
     guardarPreferenciaTema(p);
     this.aplicar();
     void this.anunciador.announce(ANUNCIO[p], 'polite');
+  }
+
+  /** `addEventListener` si existe; si no, la API antigua `addListener`; si ninguna existe, no hace nada (nunca lanza). */
+  private escucharSistema(): void {
+    const mq = this.consulta as (MediaQueryList & { addListener?: unknown }) | null;
+    if (!mq) return;
+    const alCambiar = (e: { matches: boolean }) => {
+      this.sistemaOscuro.set(e.matches);
+      this.aplicar();
+    };
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', alCambiar);
+    else if (typeof mq.addListener === 'function') (mq.addListener as (fn: typeof alCambiar) => void).call(mq, alCambiar);
   }
 
   private aplicar(): void {

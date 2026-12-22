@@ -2,6 +2,11 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { CLAVE_TEMA, TemaService, leerPreferenciaTema } from './tema.service';
 
+const matchMediaOriginal = window.matchMedia;
+function fijarMatchMedia(mq: unknown): void {
+  window.matchMedia = (() => mq) as unknown as typeof window.matchMedia;
+}
+
 type Escucha = (e: { matches: boolean }) => void;
 
 /** matchMedia simulado: permite cambiar el tema del dispositivo en vivo. */
@@ -12,8 +17,12 @@ function simularSistema(oscuro: boolean) {
     addEventListener: (_: string, fn: Escucha) => escuchas.push(fn),
     removeEventListener: () => undefined,
   };
-  vi.stubGlobal('matchMedia', () => mq);
-  window.matchMedia = (() => mq) as unknown as typeof window.matchMedia;
+  // Con ambas APIs (moderna y antigua): CDK BreakpointObserver usa addListener.
+  Object.assign(mq, {
+    addListener: (fn: Escucha) => escuchas.push(fn),
+    removeListener: () => undefined,
+  });
+  fijarMatchMedia(mq);
   return {
     cambiar(valor: boolean) {
       mq.matches = valor;
@@ -66,7 +75,10 @@ describe('TemaService', () => {
     meta.content = '#0b7480';
     document.head.append(meta);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.matchMedia = matchMediaOriginal;
+  });
 
   it('arranca en «sistema», sigue al dispositivo y reacciona en vivo', () => {
     const sistema = simularSistema(false);
@@ -111,6 +123,21 @@ describe('TemaService', () => {
     // @ts-expect-error valor fuera del tipo
     s.elegir('rojo');
     expect(s.preferencia()).toBe('oscuro');
+  });
+
+  it('con un matchMedia solo con addListener (API antigua) sigue al dispositivo', () => {
+    const escuchas: Escucha[] = [];
+    const mq = { matches: false, addListener: (fn: Escucha) => escuchas.push(fn), removeListener: () => undefined };
+    fijarMatchMedia(mq);
+    const s = crear();
+    escuchas.forEach((f) => f({ matches: true }));
+    expect(s.efectivo()).toBe('oscuro');
+  });
+
+  it('con un matchMedia sin addEventListener ni addListener no lanza', () => {
+    fijarMatchMedia({ matches: true });
+    const s = crear();
+    expect(s.efectivo()).toBe('oscuro');
   });
 
   it('nunca llama a la red: la preferencia no sale del dispositivo', () => {
