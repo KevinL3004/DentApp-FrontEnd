@@ -1,7 +1,7 @@
 // Escribe config.json en la carpeta publicada del build, con la API de ese entorno.
 // Uso (Render): API_URL=https://api.<DOMINIO>/api/v1 node scripts/generar-config.mjs [carpeta]
 // Falla (y con ello el build) si API_URL falta o no es https, para no publicar una web sin API
-// o con la API por HTTP. No contiene secretos.
+// o con la API por HTTP (ni siquiera localhost). No contiene secretos.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,9 +20,10 @@ try {
 } catch {
   fallar('API_URL no es una URL válida');
 }
-const local = ['localhost', '127.0.0.1'].includes(url.hostname);
-if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
-  fallar('API_URL debe usar https (http solo para localhost)');
+if (url.protocol !== 'https:') {
+  fallar(
+    'API_URL debe usar https (sin excepciones, tampoco localhost: el build de producción nunca apunta a HTTP)',
+  );
 }
 if (url.username || url.password || url.search || url.hash) {
   fallar('API_URL no puede llevar credenciales, query ni fragmento');
