@@ -69,6 +69,7 @@ export const routes: Routes = [
           { path: 'datos', title: 'Mis datos · DentApp', loadComponent: () => import('./features/cuenta/mis-datos').then((m) => m.MisDatos) },
           { path: 'password', title: 'Cambiar contraseña · DentApp', loadComponent: () => import('./features/acceso/cambio-password').then((m) => m.CambioPassword) },
           { path: 'sesiones', title: 'Mis sesiones · DentApp', loadComponent: () => import('./features/cuenta/mis-sesiones').then((m) => m.MisSesiones) },
+          { path: 'apariencia', title: 'Apariencia · DentApp', loadComponent: () => import('./features/cuenta/apariencia').then((m) => m.Apariencia) },
         ],
       },
       {

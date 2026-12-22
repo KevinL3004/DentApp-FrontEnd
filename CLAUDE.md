@@ -35,7 +35,7 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 - `src/app/shared/`: componentes reutilizables (`dentapp-state` para carga/error/vacío/éxito, iconos SVG).
 - `src/app/core/auth/`: `AuthService` (estado en signals), `authInterceptor`, guards, `InactividadService`. `core/http/`: `Api` (cliente con la URL validada), errores de API → textos (`mensajeError`), timeout de 15 s. `core/usuarios`, `core/auditoria`: servicios de la API.
 - `src/app/shared/`: además `campo` (campo de formulario con etiqueta/error/mostrar contraseña), `aviso` (banner icono+texto), `dialogos/` (confirmar genérico, contraseña temporal, inactividad).
-- `src/app/features/<pantalla>/`: una carpeta por pantalla (`inicio`, `acceso`, `cuenta`, `administracion`, `sistema`).
+- `src/app/features/<pantalla>/`: una carpeta por pantalla (`inicio`, `acceso`, `cuenta` —datos, contraseña, sesiones, apariencia—, `administracion`, `sistema`).
 - `public/`: `config.json`, fuentes Roboto locales, favicon.
 - `docs/design/design-system.md`: sistema de diseño (tokens, layout, estados, accesibilidad). Síguelo en toda pantalla nueva.
 
@@ -61,13 +61,19 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 ## Reglas
 - **KISS**: la solución más simple que cumpla el requisito; reutiliza Angular Material antes de crear componentes propios.
 - **OWASP Top 10** e ISO 27001/27799 aplicables (son datos de salud): sin secretos en el código ni en `config.json`, sin datos de pacientes en consola ni en mensajes de error, sin `innerHTML` con datos sin sanear.
-- **Estilo minimalista, paleta dental**: primario `#0B7480`, tinta `#10303A`, fondo `#F4F8F8`, alerta `#B4530A`. Usa los tokens `var(--dentapp-*)`; no colores sueltos.
+- **Estilo minimalista, paleta dental** (sistema de diseño v2, ver sección siguiente). Usa los tokens `var(--dentapp-*)`; no colores sueltos.
 - **100 % offline en ejecución**: nada de CDN ni Google Fonts; fuentes e iconos van empaquetados.
 - Accesibilidad WCAG 2.2 AA: etiquetas visibles, foco visible, estado nunca indicado solo por color.
 - Mantén el override `sass-embedded` 1.97.0: la Mac de desarrollo usa macOS 12 (ver README para la condición de retiro).
 
 ## Despliegue (decidido por Kevin el 2026-12-17)
 Render Static Site (`render.yaml`: reescritura SPA a `index.html`, CSP estricta con `connect-src` solo a `https://api.<DOMINIO>`, HSTS, `no-store` en `index.html`/`config.json`) detrás de Cloudflare; elegido sobre Cloudflare Pages por usar el mismo proveedor y flujo que la API. `npm run build:render` = `ng build` + `scripts/generar-config.mjs`, que escribe `config.json` desde `API_URL` (falla si no es https). `<DOMINIO>` pendiente: se sustituye en `render.yaml` antes de aplicar el Blueprint. Guía: `DentApp-BackEnd/docs/despliegue.md`.
+
+## Sistema de diseño v2 y temas (2026-12-17, pedido de Kevin)
+- Minimalista: botones **outline por defecto** (`mat-stroked-button`, borde y texto `primary`); **una sola acción rellena** (`mat-flat-button`) por pantalla o diálogo, la que completa la tarea. Cancelar/terciarias en texto (`mat-button`). Acciones secundarias de tabla: `class="btn-neutro"`; destructivas en pantalla: `class="btn-peligro"` (outline `error`); el relleno `error` solo dentro del diálogo de confirmar. Densidad `0`, tarjetas sin sombra con borde `divider`, filas de tabla de 56 px, 44 px de área táctil.
+- Temas **Sistema (por defecto) / Claro / Oscuro** en Cuenta → Apariencia (`/cuenta/apariencia`, `mat-radio-group`, cambio inmediato). Preferencia solo en el dispositivo: `localStorage['dentapp.tema']` = `sistema|claro|oscuro`; nunca va al servidor y no se borra al cerrar sesión. `public/tema.js` (externo, CSP `script-src 'self'`) fija `data-tema` en `<html>` antes de pintar; `core/tema/tema.service.ts` lo mantiene (cambios en vivo, otras pestañas, anuncio «Tema oscuro activado.»).
+- Tokens en `styles.scss`: `--dentapp-*` definidos con `light-dark(claro, oscuro)`; `color-scheme: light dark` en `html` y `html[data-tema='claro'|'oscuro']` lo fuerza. `mat.theme` con `theme-type: color-scheme` y los roles `--mat-sys-*` se enlazan a los tokens. Primario: `#0B7480` claro, `#5CC0CD` oscuro; fondo `#F4F8F8` / `#0D1B1F`; superficie `#FFFFFF` / `#14262B`. Estado nunca solo por color; texto sobre avisos siempre `ink`.
+- Nombres semánticos alias: `--dentapp-text`, `--dentapp-text-muted`, `--dentapp-border-control`, `--dentapp-surface-alt` (= `primary-container`).
 
 ## Mantener el contexto
 Cuando se tome una decisión de producto o arquitectura (nueva pantalla o módulo, cambio de stack, regla de negocio, versión fijada), actualiza este `CLAUDE.md` en el mismo commit que la implementa. Si la decisión afecta al backend o al móvil, actualiza también el `CLAUDE.md` de ese repo. Mantenlo corto: lo que se deduce del código no va aquí.

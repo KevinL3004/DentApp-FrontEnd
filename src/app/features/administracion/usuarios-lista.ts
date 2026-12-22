@@ -53,7 +53,7 @@ const noDisponible = (e: unknown) => (leerError(e).status === 404 ? 'Ese usuario
     <div class="pagina">
       <div class="cabecera">
         <h1 class="titulo" tabindex="-1">Usuarios</h1>
-        <a mat-flat-button routerLink="nuevo"><dentapp-icon name="add" /> Nuevo usuario</a>
+        <a mat-stroked-button routerLink="nuevo"><dentapp-icon name="add" /> Nuevo usuario</a>
       </div>
 
       <ng-template #filtros>
