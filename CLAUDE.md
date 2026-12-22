@@ -66,6 +66,9 @@ CI (`.github/workflows/ci.yml`): `npm ci`, lint sin warnings, `test:ci`, build y
 - Accesibilidad WCAG 2.2 AA: etiquetas visibles, foco visible, estado nunca indicado solo por color.
 - Mantén el override `sass-embedded` 1.97.0: la Mac de desarrollo usa macOS 12 (ver README para la condición de retiro).
 
+## Despliegue (decidido por Kevin el 2026-12-17)
+Render Static Site (`render.yaml`: reescritura SPA a `index.html`, CSP estricta con `connect-src` solo a `https://api.<DOMINIO>`, HSTS, `no-store` en `index.html`/`config.json`) detrás de Cloudflare; elegido sobre Cloudflare Pages por usar el mismo proveedor y flujo que la API. `npm run build:render` = `ng build` + `scripts/generar-config.mjs`, que escribe `config.json` desde `API_URL` (falla si no es https). `<DOMINIO>` pendiente: se sustituye en `render.yaml` antes de aplicar el Blueprint. Guía: `DentApp-BackEnd/docs/despliegue.md`.
+
 ## Mantener el contexto
 Cuando se tome una decisión de producto o arquitectura (nueva pantalla o módulo, cambio de stack, regla de negocio, versión fijada), actualiza este `CLAUDE.md` en el mismo commit que la implementa. Si la decisión afecta al backend o al móvil, actualiza también el `CLAUDE.md` de ese repo. Mantenlo corto: lo que se deduce del código no va aquí.
 
