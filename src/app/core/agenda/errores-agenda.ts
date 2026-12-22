@@ -15,6 +15,8 @@ const POR_CODIGO: Record<string, string> = {
   GOOGLE_PERMISO_CADUCADO: 'Google dejó de dar permiso a DentApp. Conéctalo de nuevo para continuar.',
   GOOGLE_NO_RESPONDE: 'Google no está respondiendo. Inténtalo de nuevo en unos minutos.',
   GOOGLE_CALENDARIO_NO_VALIDO: 'Ese calendario ya no está disponible en Google. Actualiza la lista y elige otro.',
+  GOOGLE_IMPORTACION_YA_REALIZADA: 'Esta clínica ya importó sus eventos de Google. La importación se hace una sola vez y no se repite.',
+  VALIDACION: 'Revisa los datos elegidos e inténtalo de nuevo.',
   GOOGLE_IMPORTACION_NO_FALLIDA: 'La importación no necesita reintento. Actualizamos el estado.',
   RANGO_INVALIDO: 'Revisa las fechas: el rango no es válido.',
   ORDEN_INCOMPLETO: 'La lista cambió mientras la ordenabas. Cargamos la versión nueva; vuelve a intentarlo.',

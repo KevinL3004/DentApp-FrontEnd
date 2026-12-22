@@ -282,6 +282,73 @@ describe('Google (importación única)', () => {
     });
   });
 
+  describe('contrato §15', () => {
+    it('habilitado=false: avisa que Google no está configurado y no ofrece conectar', async () => {
+      const f = await crear(nunca({ habilitado: false }));
+      expect(texto(f)).toContain('Google todavía no está configurado en este servidor');
+      expect(boton(f, 'Conectar con Google')).toBeUndefined();
+    });
+
+    it('importación a medias sin conexión (desconectada): explica y permite conectar de nuevo', async () => {
+      const f = await crear(nunca({ importacion: { estado: 'FALLIDA', importados: 8, enConflicto: 0, error: 'DESCONECTADA' } }));
+      expect(texto(f)).toContain('La importación quedó a medias porque se desconectó Google');
+      expect(boton(f, 'Conectar con Google')).toBeTruthy();
+      expect(boton(f, 'Reintentar importación')).toBeUndefined();
+    });
+
+    it('a medias y ya reconectado: se eligen los calendarios otra vez (PUT reanuda), no «Reintentar»', async () => {
+      const f = await crear(conImportacion('FALLIDA', { error: 'DESCONECTADA' }));
+      expect(texto(f)).toContain('Al importar de nuevo continúa donde se quedó');
+      expect(boton(f, 'Importar eventos')).toBeTruthy();
+      expect(boton(f, 'Reintentar importación')).toBeUndefined();
+      expect(servicio.calendarios).toHaveBeenCalled();
+    });
+
+    it('fallida por NO_AUTORIZADO muestra su causa; por otra causa, el texto de reintento', async () => {
+      const f = await crear(conImportacion('FALLIDA', { error: 'NO_AUTORIZADO' }));
+      expect(texto(f)).toContain('Google no dio permiso para leer ese calendario');
+      expect(boton(f, 'Reintentar importación')).toBeTruthy();
+    });
+
+    it('terminada muestra los omitidos', async () => {
+      const f = await crear(conImportacion('TERMINADA', { importados: 4, omitidos: 3, terminadaEn: '2026-12-17T21:00:00.000Z' }, nunca()));
+      expect(texto(f)).toContain('3 omitidos');
+    });
+
+    it('regreso con aviso OTRA_CUENTA lo explica', async () => {
+      query = '?resultado=ok&aviso=OTRA_CUENTA';
+      const f = await crear(conectado());
+      expect(texto(f)).toContain('cuenta de Google distinta');
+    });
+
+    it('«Cancelar importación» en curso abre la confirmación de desconectar', async () => {
+      servicio.desconectar.mockResolvedValue({ revocadoEnGoogle: true });
+      confirmarSiempre();
+      const f = await crear(conImportacion('EN_CURSO'));
+      boton(f, 'Cancelar importación')!.click();
+      await vi.waitFor(() => expect(servicio.desconectar).toHaveBeenCalled());
+    });
+
+    it('desconectar cuando ya no había conexión (404) se toma como hecho', async () => {
+      servicio.desconectar.mockRejectedValue(new HttpErrorResponse({ status: 404, error: { codigo: 'NO_ENCONTRADO' } }));
+      confirmarSiempre();
+      const f = await crear(conectado());
+      servicio.estado.mockResolvedValue(nunca());
+      boton(f, 'Desconectar')!.click();
+      await vi.waitFor(() => expect(snack.open).toHaveBeenCalledWith('Google desconectado.', undefined, { duration: 5000 }));
+    });
+
+    it('estilo v2: «Conectar con Google» es el único botón relleno; conectado, todo es de contorno', async () => {
+      const f = await crear(nunca());
+      expect(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')).toHaveLength(1);
+    });
+
+    it('estilo v2: elegir calendarios solo tiene botones de contorno o de texto', async () => {
+      const f = await crear(conectado());
+      expect(f.nativeElement.querySelectorAll('.mat-mdc-unelevated-button')).toHaveLength(0);
+    });
+  });
+
   describe('desconectar', () => {
     it('confirma, desconecta y vuelve a «sin conectar»', async () => {
       servicio.desconectar.mockResolvedValue({ revocadoEnGoogle: true });

@@ -23,8 +23,9 @@ import { formatoHora } from '../../../shared/util/horas';
 import { TEXTO_CONFLICTO_VERSION, TEXTO_SIN_ACCESO } from './textos-agenda';
 
 const SONDEO_MS = 5000;
+const esNoEncontrado = (e: unknown): boolean => (e as { status?: number })?.status === 404;
 /** Fases de la pantalla; salen del estado que entrega el API. */
-type Fase = 'terminada' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-conectar';
+type Fase = 'terminada' | 'no-habilitado' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-conectar';
 
 /**
  * Pestaña «Google»: importación ÚNICA de los eventos de Google como bloqueos (no hay envío de DentApp a Google).
@@ -86,6 +87,7 @@ type Fase = 'terminada' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-
                   <ul class="cifras" aria-label="Resultado de la importación">
                     <li><strong>{{ importacion().importados }}</strong> {{ importacion().importados === 1 ? 'evento importado' : 'eventos importados' }}</li>
                     <li><strong>{{ importacion().enConflicto }}</strong> {{ importacion().enConflicto === 1 ? 'en conflicto con una cita' : 'en conflicto con citas' }}</li>
+                    @if ((importacion().omitidos ?? 0) > 0) { <li><strong>{{ importacion().omitidos }}</strong> {{ importacion().omitidos === 1 ? 'omitido' : 'omitidos' }}</li> }
                   </ul>
                 }
                 @if (importacion().enConflicto > 0) {
@@ -97,14 +99,21 @@ type Fase = 'terminada' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-
                   <dentapp-aviso kind="warning" rol="status">Había demasiados eventos y solo se importó una parte. Revisa tu calendario en Google.</dentapp-aviso>
                 }
                 <p class="nota">Se omitieron los eventos creados por DentApp, los marcados como «Disponible», los cancelados y los que rechazaste.</p>
-                <div class="fila-acciones"><a mat-flat-button routerLink="/administracion/agenda/bloqueos">Ver bloqueos</a></div>
+                <div class="fila-acciones"><a mat-stroked-button routerLink="/administracion/agenda/bloqueos">Ver bloqueos</a></div>
               </section>
+            }
+
+            @case ('no-habilitado') {
+              <dentapp-aviso kind="info" rol="status">Google todavía no está configurado en este servidor. Avisa a quien administra DentApp.</dentapp-aviso>
             }
 
             @case ('sin-conectar') {
               <section class="tarjeta" aria-labelledby="t-con">
                 <h2 class="subtitulo" id="t-con">Conectar con Google</h2>
-                <p>Te llevaremos a Google para que des permiso y volverás aquí. Después eliges de qué calendarios traer los eventos.</p>
+                @if (aMedias()) {
+                  <dentapp-aviso kind="warning" rol="status">La importación quedó a medias porque se desconectó Google. Conéctalo de nuevo y elige otra vez los calendarios: lo que ya se importó no se duplica.</dentapp-aviso>
+                }
+                <p>Te llevaremos a Google para que des permiso de solo lectura y volverás aquí. Después eliges de qué calendarios traer los eventos.</p>
                 <div class="fila-acciones">
                   <button mat-flat-button type="button" [attr.aria-disabled]="conectando()" (click)="conectar()">{{ conectando() ? 'Abriendo Google…' : 'Conectar con Google' }}</button>
                 </div>
@@ -130,6 +139,9 @@ type Fase = 'terminada' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-
                 </div>
                 <h2 class="subtitulo" id="t-cal">Calendarios</h2>
                 <p>Elige de qué calendarios traer los eventos futuros (hasta 12 meses). Se hace una sola vez.</p>
+                @if (aMedias()) {
+                  <dentapp-aviso kind="warning" rol="status">La importación quedó a medias. Al importar de nuevo continúa donde se quedó y lo que ya se importó no se duplica.</dentapp-aviso>
+                }
 
                 @if (errorCalendarios()) { <dentapp-aviso kind="error" rol="alert">{{ errorCalendarios() }}</dentapp-aviso> }
                 @if (cargandoCalendarios()) { <p role="status">Cargando calendarios de Google…</p> }
@@ -178,7 +190,7 @@ type Fase = 'terminada' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-
 
                 @if (errorGuardar()) { <dentapp-aviso kind="error" rol="alert">{{ errorGuardar() }}</dentapp-aviso> }
                 <div class="fila-acciones">
-                  <button mat-flat-button type="button" [attr.aria-disabled]="guardando()" (click)="importar()">{{ guardando() ? 'Iniciando…' : 'Importar eventos' }}</button>
+                  <button mat-stroked-button type="button" [attr.aria-disabled]="guardando()" (click)="importar()">{{ guardando() ? 'Iniciando…' : 'Importar eventos' }}</button>
                   <button mat-stroked-button type="button" (click)="actualizarLista()">Actualizar lista</button>
                   <button mat-button type="button" (click)="desconectar()">Desconectar</button>
                 </div>
@@ -193,16 +205,17 @@ type Fase = 'terminada' | 'caducado' | 'en-curso' | 'fallida' | 'elegir' | 'sin-
                 <mat-progress-bar mode="indeterminate" aria-label="Importando eventos de Google" />
                 <p>Importando tus eventos de Google. Puedes seguir usando DentApp: esta pantalla se actualiza sola.</p>
                 @if (importacion().importados > 0) { <p class="nota">Hasta ahora: {{ importacion().importados }} {{ importacion().importados === 1 ? 'evento importado' : 'eventos importados' }}.</p> }
+                <div class="fila-acciones"><button mat-stroked-button type="button" (click)="desconectar()">Cancelar importación</button></div>
               </section>
             }
 
             @case ('fallida') {
               <dentapp-aviso kind="error" rol="alert">
-                No pudimos importar tus eventos de Google. Puedes reintentar; lo ya importado se conserva y no se duplica.
+                {{ textoFallida() }}
               </dentapp-aviso>
               @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
               <div class="fila-acciones">
-                <button mat-flat-button type="button" [attr.aria-disabled]="reintentando()" (click)="reintentar()">{{ reintentando() ? 'Reintentando…' : 'Reintentar importación' }}</button>
+                <button mat-stroked-button type="button" [attr.aria-disabled]="reintentando()" (click)="reintentar()">{{ reintentando() ? 'Reintentando…' : 'Reintentar importación' }}</button>
                 <button mat-button type="button" (click)="desconectar()">Desconectar</button>
               </div>
             }
@@ -260,15 +273,31 @@ export class Google {
 
   protected readonly doctores = computed(() => (this.store.config()?.doctores ?? []).filter((d) => d.activo));
   protected readonly importacion = computed(() => this.estado()?.importacion ?? { estado: 'NUNCA' as const, importados: 0, enConflicto: 0 });
+  /** Importación que quedó a medias porque se desconectó Google (la desconexión borra los calendarios elegidos). */
+  protected readonly aMedias = computed(() => {
+    const e = this.estado();
+    return !!e && e.importacion.estado === 'FALLIDA' && (e.importacion.error === 'DESCONECTADA' || !e.conectado);
+  });
   protected readonly fase = computed<Fase>(() => {
     const e = this.estado();
     if (!e) return 'sin-conectar';
     const imp = e.importacion.estado;
     if (imp === 'TERMINADA') return 'terminada';
+    if (e.habilitado === false) return 'no-habilitado';
     if (e.conexion?.estado === 'REVOCADA') return 'caducado';
+    if (!e.conectado) return 'sin-conectar';
+    // Un PUT /calendarios reanuda la importación a medias; reintentar solo vale para una fallida con calendarios.
+    if (this.aMedias()) return 'elegir';
     if (imp === 'PENDIENTE' || imp === 'EN_CURSO') return 'en-curso';
     if (imp === 'FALLIDA') return 'fallida';
-    return e.conectado ? 'elegir' : 'sin-conectar';
+    return 'elegir';
+  });
+  protected readonly textoFallida = computed(() => {
+    const causa = this.importacion().error;
+    const base = 'No pudimos importar tus eventos de Google.';
+    if (causa === 'NO_AUTORIZADO') return base + ' Google no dio permiso para leer ese calendario. Desconecta y vuelve a conectar dejando todas las casillas marcadas.';
+    if (causa === 'LIMITE') return base + ' Google pidió esperar por demasiadas consultas. Puedes reintentar en unos minutos.';
+    return base + ' Puedes reintentar; lo ya importado se conserva y no se duplica.';
   });
   protected readonly fechaFin = computed(() => {
     const iso = this.importacion().terminadaEn;
@@ -289,7 +318,7 @@ export class Google {
   /** Regreso de Google: `?resultado=` (lista cerrada) se muestra y se quita de la URL. */
   private leerRegreso(): void {
     const q = this.ruta.snapshot.queryParamMap;
-    const r = leerResultado(q.get('resultado'), q.get('motivo'));
+    const r = leerResultado(q.get('resultado'), q.get('motivo'), q.get('aviso'));
     if (!q.has('resultado') && !q.has('motivo') && !q.has('aviso')) return;
     this.resultado.set(r);
     void this.router.navigate([], { relativeTo: this.ruta, queryParams: {}, replaceUrl: true });
@@ -462,7 +491,7 @@ export class Google {
           cuerpo: 'Quitaremos el permiso de DentApp en tu cuenta de Google. No se borra ningún bloqueo ya importado. Para importar de nuevo tendrás que conectar otra vez.',
           accion: 'Desconectar',
           destructiva: true,
-          ejecutar: () => this.google.desconectar(),
+          ejecutar: () => this.google.desconectar().catch((e: unknown) => (esNoEncontrado(e) ? { revocadoEnGoogle: true } : Promise.reject(e))),
           mensajeError: (e: unknown) => mensajeErrorAgenda(e, { noEncontrado: 'Google ya estaba desconectado.' }),
         },
       })

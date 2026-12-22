@@ -31,9 +31,14 @@ export interface ImportacionGoogle {
   /** Se importó solo una parte (tope de eventos por calendario). */
   truncada?: boolean;
   terminadaEn?: string | null;
+  /** Solo en FALLIDA: NO_AUTORIZADO, PARAMETROS, SERVIDOR, RED, LIMITE, DESCONECTADA… */
+  error?: string | null;
 }
 
 export interface EstadoGoogle {
+  /** `false` si el servidor no tiene Google configurado. */
+  habilitado?: boolean;
+  /** Hay conexión con tokens (pasa a `false` al terminar la importación). */
   conectado: boolean;
   conexion: ConexionGoogle | null;
   importacion: ImportacionGoogle;
