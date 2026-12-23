@@ -49,4 +49,8 @@ describe('errores de la agenda (spec §12)', () => {
     expect(t).toBe('Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos.');
     expect(t).not.toContain('Error interno');
   });
+
+  it('GOOGLE_IMPORTACION_EN_CURSO tiene texto propio', () => {
+    expect(mensajeErrorAgenda(http(409, 'GOOGLE_IMPORTACION_EN_CURSO'))).toBe('La importación está en curso; espera a que termine o desconecta.');
+  });
 });

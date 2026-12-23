@@ -12,6 +12,7 @@ const PESTANAS = [
   { ruta: 'sillones', texto: 'Sillones' },
   { ruta: 'montos', texto: 'Montos' },
   { ruta: 'catalogos', texto: 'Catálogos' },
+  { ruta: 'google', texto: 'Google' },
 ] as const;
 
 /** Marco común de la configuración de la agenda: migaja, pestañas y carga única de `GET /agenda/configuracion`. */

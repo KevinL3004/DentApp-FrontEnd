@@ -91,6 +91,7 @@ export const routes: Routes = [
               { path: 'sillones', title: 'Sillones y consultorios · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/sillones').then((m) => m.Sillones) },
               { path: 'montos', title: 'Montos sugeridos · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/montos').then((m) => m.Montos) },
               { path: 'catalogos', title: 'Catálogos · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/administracion/agenda/catalogos').then((m) => m.Catalogos) },
+              { path: 'google', title: 'Google Calendar · DentApp', loadComponent: () => import('./features/administracion/agenda/google').then((m) => m.Google) },
             ],
           },
           {
