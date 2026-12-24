@@ -126,4 +126,66 @@ describe('DatosPaciente', () => {
     expect(el.textContent).toContain('La imagen supera 5 MB.');
     expect(servicio.subirFoto).not.toHaveBeenCalled();
   });
+
+  async function duplicado(rol: Parameters<typeof authCon>[0], perfil: ReturnType<typeof perfilBase>) {
+    servicio.editar.mockRejectedValue(errorHttp(409, 'DPI_DUPLICADO', { paciente: { id: 'p2', nombres: 'Luis', apellidos: 'Gómez' } }));
+    const { f, el } = await crear(rol, perfil);
+    boton(el, 'Editar datos')!.click();
+    f.detectChanges();
+    const dpi = [...el.querySelectorAll('dentapp-campo')].find((c) => c.textContent?.includes('DPI'))!.querySelector('input') as HTMLInputElement;
+    dpi.value = '9999999999999';
+    dpi.dispatchEvent(new Event('input'));
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await f.whenStable();
+    f.detectChanges();
+    return el;
+  }
+
+  it('DPI duplicado: el DOCTOR ve el nombre del otro paciente y el enlace', async () => {
+    const el = await duplicado('DOCTOR', perfilBase());
+    expect(el.textContent).toContain('Luis Gómez');
+    expect(el.querySelector('a[href="/pacientes/p2"]')).not.toBeNull();
+  });
+
+  it('DPI duplicado: la ASISTENTE recibe solo un mensaje genérico', async () => {
+    const el = await duplicado('ASISTENTE', perfilBase({ dpi: null }));
+    expect(el.textContent).not.toContain('Luis');
+    expect(el.querySelector('a[href="/pacientes/p2"]')).toBeNull();
+    expect(el.textContent).toContain('Ya existe un paciente con este DPI.');
+  });
+
+  it('foto: mientras sube no se aceptan otras ni el botón está activo', async () => {
+    let fin!: () => void;
+    servicio.subirFoto.mockReturnValue(new Promise<void>((r) => (fin = r)));
+    const { f, el } = await crear('DOCTOR');
+    const input = el.querySelector('input[type="file"]') as HTMLInputElement;
+    const elegir = () => {
+      Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.png', { type: 'image/png' })], configurable: true });
+      input.dispatchEvent(new Event('change'));
+    };
+    elegir();
+    f.detectChanges();
+    expect(boton(el, 'Agregar foto')!.hasAttribute('disabled')).toBe(true);
+    elegir();
+    expect(servicio.subirFoto).toHaveBeenCalledTimes(1);
+    fin();
+  });
+
+  it('tras «Recargar» el aviso es informativo, no una alerta', async () => {
+    servicio.editar.mockRejectedValue(errorHttp(409, 'VERSION_DESACTUALIZADA'));
+    const { f, el } = await crear('DOCTOR');
+    boton(el, 'Editar datos')!.click();
+    f.detectChanges();
+    const ocupacion = [...el.querySelectorAll('dentapp-campo')].find((c) => c.textContent?.includes('Ocupación'))!.querySelector('input') as HTMLInputElement;
+    ocupacion.value = 'X';
+    ocupacion.dispatchEvent(new Event('input'));
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await f.whenStable();
+    f.detectChanges();
+    boton(el, 'Recargar')!.click();
+    await f.whenStable();
+    f.detectChanges();
+    const aviso = [...el.querySelectorAll('dentapp-aviso')].find((a) => a.textContent?.includes('Recargamos los datos'))!;
+    expect(aviso.getAttribute('role')).toBe('status');
+  });
 });

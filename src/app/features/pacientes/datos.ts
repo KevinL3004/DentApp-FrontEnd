@@ -66,7 +66,7 @@ interface TutorForm {
           @if (permisos().editarPerfil) {
             <div>
               <input #archivo id="archivo-foto" type="file" accept="image/jpeg,image/png" hidden (change)="elegirFoto($event, archivo)" />
-              <button mat-stroked-button type="button" aria-describedby="ayuda-foto" [attr.aria-disabled]="subiendo()" (click)="archivo.click()">
+              <button mat-stroked-button type="button" aria-describedby="ayuda-foto" [disabled]="subiendo()" (click)="archivo.click()">
                 {{ p.paciente.fotoArchivoId ? 'Cambiar foto' : 'Agregar foto' }}
               </button>
               <p class="texto-suave" id="ayuda-foto">JPG o PNG, hasta 5 MB.</p>
@@ -132,6 +132,7 @@ interface TutorForm {
               </mat-select>
             </mat-form-field>
 
+            @if (info()) { <dentapp-aviso kind="info" rol="status">{{ info() }}</dentapp-aviso> }
             @if (conflicto()) {
               <dentapp-aviso kind="error" rol="alert">
                 {{ error() }}
@@ -195,6 +196,7 @@ interface TutorForm {
             @if (tutoresForm().length < maxTutores) {
               <div><button mat-stroked-button type="button" (click)="agregarTutor()">Agregar tutor</button></div>
             } @else { <p class="texto-suave">Máximo {{ maxTutores }} tutores.</p> }
+            @if (info()) { <dentapp-aviso kind="info" rol="status">{{ info() }}</dentapp-aviso> }
             @if (errorTutores()) {
               <dentapp-aviso kind="error" rol="alert">
                 {{ errorTutores() }}
@@ -237,6 +239,7 @@ export class DatosPaciente implements ConCambios {
   protected readonly errorTutores = signal('');
   protected readonly errorFoto = signal('');
   protected readonly conflicto = signal(false);
+  protected readonly info = signal('');
   protected readonly duplicado = signal<{ id: string; nombre: string } | null>(null);
   protected readonly subiendo = signal(false);
   protected readonly versionFoto = signal(0);
@@ -344,6 +347,7 @@ export class DatosPaciente implements ConCambios {
     if (this.opId?.clave !== clave) this.opId = { clave, id: crypto.randomUUID() };
     this.enCurso.set(true);
     this.error.set('');
+    this.info.set('');
     this.conflicto.set(false);
     this.duplicado.set(null);
     try {
@@ -355,7 +359,9 @@ export class DatosPaciente implements ConCambios {
     } catch (e) {
       this.conflicto.set(esConflicto(e));
       this.duplicado.set(pacienteDuplicado(e));
-      this.error.set(this.duplicado() ? `Ya existe un paciente con este DPI${this.duplicado()!.nombre ? ': ' + this.duplicado()!.nombre : ''}.` : mensajeErrorExpediente(e));
+      // El nombre del otro paciente solo se revela a quien puede ver el DPI completo.
+      if (!this.permisos().verDpiCompleto) this.duplicado.set(null);
+      this.error.set(this.duplicado() ? `Ya existe un paciente con este DPI: ${this.duplicado()!.nombre}.` : mensajeErrorExpediente(e));
     } finally {
       this.enCurso.set(false);
     }
@@ -379,8 +385,14 @@ export class DatosPaciente implements ConCambios {
     const ok = await this.store.recargar();
     this.conflicto.set(false);
     const texto = ok ? 'Recargamos los datos. Revisa lo que escribiste y guarda de nuevo.' : 'No se pudo cargar. Intenta de nuevo.';
-    if (this.editandoTutores()) this.errorTutores.set(texto);
-    else this.error.set(texto);
+    if (!ok) {
+      if (this.editandoTutores()) this.errorTutores.set(texto);
+      else this.error.set(texto);
+      return;
+    }
+    this.error.set('');
+    this.errorTutores.set('');
+    this.info.set(texto);
   }
 
   // ---------- Tutores ----------
@@ -457,7 +469,7 @@ export class DatosPaciente implements ConCambios {
   protected async elegirFoto(ev: Event, input: HTMLInputElement): Promise<void> {
     const archivo = (ev.target as HTMLInputElement).files?.[0];
     input.value = '';
-    if (!archivo) return;
+    if (!archivo || this.subiendo()) return;
     this.errorFoto.set('');
     if (archivo.type !== 'image/jpeg' && archivo.type !== 'image/png') return this.errorFoto.set('Usa una imagen JPG o PNG.');
     if (archivo.size > MAX_FOTO) return this.errorFoto.set('La imagen supera 5 MB.');

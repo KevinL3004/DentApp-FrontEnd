@@ -45,6 +45,8 @@ export class PacientesService {
     const base = this.config.apiUrl();
     if (!base) throw new Error('API no configurada');
     const blob = await firstValueFrom(this.http.get(`${base}/archivos/${archivoId}/contenido`, { responseType: 'blob' }));
+    // Solo imágenes: nunca se convierte en data: URL algo que el API no declare como JPEG/PNG.
+    if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') throw new Error('Tipo de imagen no permitido');
     return new Promise((resolve, reject) => {
       const lector = new FileReader();
       lector.onload = () => resolve(String(lector.result));

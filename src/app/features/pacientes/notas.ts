@@ -244,6 +244,7 @@ export class NotasPaciente {
   }
 
   protected nueva(): void {
+    this.aviso.set('');
     this.dialogo
       .open(NotaDialogo, { maxWidth: '640px', data: { pacienteId: this.store.id() } })
       .afterClosed()
@@ -251,6 +252,7 @@ export class NotasPaciente {
   }
 
   protected editar(nota: Nota): void {
+    this.aviso.set('');
     this.dialogo
       .open(NotaDialogo, { maxWidth: '640px', data: { pacienteId: this.store.id(), nota, recargarNota: (id: string) => this.recargarNota(id) } })
       .afterClosed()
@@ -263,6 +265,7 @@ export class NotasPaciente {
   }
 
   protected adenda(nota: Nota): void {
+    this.aviso.set('');
     this.dialogo
       .open(AdendaDialogo, { maxWidth: '560px', data: { notaId: nota.id } })
       .afterClosed()
@@ -270,6 +273,7 @@ export class NotasPaciente {
   }
 
   private confirmar(titulo: string, cuerpo: string, accion: string, ejecutar: () => Promise<unknown>, ok: string): void {
+    this.aviso.set('');
     this.dialogo
       .open(Confirmar, {
         maxWidth: '480px',

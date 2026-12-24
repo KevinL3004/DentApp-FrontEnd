@@ -99,6 +99,7 @@ interface Medicamento {
                           <mat-radio-group [attr.aria-labelledby]="'l-' + c.ruta" [value]="valor(c.ruta + '.respuesta')" (change)="poner(c.ruta + '.respuesta', $event.value)">
                             @for (o of siNoNoSabe; track o[0]) { <mat-radio-button [value]="o[0]">{{ o[1] }}</mat-radio-button> }
                           </mat-radio-group>
+                          @if (valor(c.ruta + '.respuesta')) { <button mat-button type="button" (click)="poner(c.ruta + '.respuesta', undefined)">Sin responder: {{ c.etiqueta }}</button> }
                           @if (valor(c.ruta + '.respuesta') === 'SI') {
                             <mat-form-field appearance="outline">
                               <mat-label>Detalle de {{ c.etiqueta }}</mat-label>
@@ -183,6 +184,7 @@ interface Medicamento {
           </mat-accordion>
 
           @if (errores().length) { <dentapp-aviso kind="error" rol="alert">Revisa estos campos: {{ errores().join(', ') }}.</dentapp-aviso> }
+          @if (info()) { <dentapp-aviso kind="info" rol="status">{{ info() }}</dentapp-aviso> }
           @if (error()) {
             <dentapp-aviso kind="error" rol="alert">
               {{ error() }}
@@ -226,6 +228,7 @@ export class HistoriaClinica implements ConCambios {
   protected readonly error = signal('');
   protected readonly errores = signal<string[]>([]);
   protected readonly conflicto = signal(false);
+  protected readonly info = signal('');
   protected readonly avisoAlertas = signal('');
   protected readonly nuevaClave = signal('');
   protected readonly nuevaVisible = signal(false);
@@ -317,7 +320,10 @@ export class HistoriaClinica implements ConCambios {
   }
 
   protected cancelar(): void {
+    this.agregadas.set([]);
+    this.quitadas.set([]);
     this.editando.set(false);
+    this.info.set('');
     this.error.set('');
     this.errores.set([]);
   }
@@ -371,6 +377,7 @@ export class HistoriaClinica implements ConCambios {
     if (this.errores().length) return;
     this.enCurso.set(true);
     this.error.set('');
+    this.info.set('');
     this.conflicto.set(false);
     const antes = this.historia()?.alertas.map((a) => a.clave).sort().join('|') ?? '';
     try {
@@ -399,7 +406,8 @@ export class HistoriaClinica implements ConCambios {
     try {
       this.historia.set(await this.servicio.leer(this.store.id()));
       this.conflicto.set(false);
-      this.error.set('Recargamos la historia. Tu borrador sigue aquí: revísalo y guarda de nuevo.');
+      this.error.set('');
+      this.info.set('Recargamos la historia. Tu borrador sigue aquí: revísalo y guarda de nuevo.');
     } catch (e) {
       this.error.set(mensajeErrorExpediente(e));
     }

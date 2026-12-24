@@ -66,6 +66,14 @@ describe('servicios del expediente', () => {
     expect(await p).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('la imagen rechaza un blob que no es JPEG/PNG', async () => {
+    const p = TestBed.inject(PacientesService).imagen('arch-2');
+    const rechazo = expect(p).rejects.toThrow('Tipo de imagen no permitido');
+    await Promise.resolve();
+    http.expectOne(`${API}/archivos/arch-2/contenido`).flush(new Blob(['<svg/>'], { type: 'image/svg+xml' }));
+    await rechazo;
+  });
+
   it('historia: guardar con versionEsperada 0 si no existe', async () => {
     const p = TestBed.inject(HistoriaService).guardar(ID, { versionEsperada: 0, formularioVersion: 1, datos: {}, alertasManuales: { agregar: [], quitar: [] } });
     const r = await responder((x) => x.url === `${API}/pacientes/${ID}/historia` && x.method === 'PUT', { version: 1 });

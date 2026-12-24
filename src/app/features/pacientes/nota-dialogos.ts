@@ -35,16 +35,24 @@ export interface DatosNotaDialogo {
     @media (max-width: 479px) { .par { grid-template-columns: 1fr; } }
     fieldset { border: 0; padding: 0; margin: 0; }
     legend { font-weight: 500; margin-block-end: var(--dentapp-space-1); }
+    .solo-lectura { display: grid; grid-template-columns: auto 1fr; gap: var(--dentapp-space-1) var(--dentapp-space-3); margin: 0; }
+    .solo-lectura dd { margin: 0; }
     .err { color: var(--dentapp-ink); font-size: 0.875rem; margin: 0; }
   `,
   template: `
     <h2 mat-dialog-title>{{ datos.nota ? 'Editar nota' : 'Nueva nota' }}</h2>
     <form (ngSubmit)="guardar()" novalidate>
       <mat-dialog-content>
+        @if (datos.nota; as n) {
+          <dl class="solo-lectura">
+            <dt>Fecha de atención</dt><dd>{{ n.fechaAtencion }}</dd>
+            @if (n.presion) { <dt>Presión</dt><dd>{{ n.presion.sistolica }}/{{ n.presion.diastolica }}</dd> }
+            @if (n.pulso) { <dt>Pulso</dt><dd>{{ n.pulso }}</dd> }
+          </dl>
+          <p class="texto-suave">La fecha, la presión y el pulso no se pueden cambiar. Si hay un error, agrega una adenda.</p>
+        } @else {
         <dentapp-campo etiqueta="Fecha de atención" tipo="date" [control]="fecha" />
         @if (errores().fechaAtencion) { <p class="err" role="alert">{{ errores().fechaAtencion }}</p> }
-        <dentapp-campo etiqueta="Piezas (FDI)" [control]="piezas" ayuda="Ej.: 16, 26" inputmode="numeric" />
-        @if (errores().piezas) { <p class="err" role="alert">{{ errores().piezas }}</p> }
         <div class="par">
           <dentapp-campo etiqueta="Sistólica" [control]="sistolica" inputmode="numeric" [maxlength]="3" />
           <dentapp-campo etiqueta="Diastólica" [control]="diastolica" inputmode="numeric" [maxlength]="3" />
@@ -52,6 +60,9 @@ export interface DatosNotaDialogo {
         </div>
         @if (errores().presion) { <p class="err" role="alert">{{ errores().presion }}</p> }
         @if (errores().pulso) { <p class="err" role="alert">{{ errores().pulso }}</p> }
+        }
+        <dentapp-campo etiqueta="Piezas (FDI)" [control]="piezas" ayuda="Ej.: 16, 26" inputmode="numeric" />
+        @if (errores().piezas) { <p class="err" role="alert">{{ errores().piezas }}</p> }
         <mat-form-field appearance="outline">
           <mat-label>Comentario</mat-label>
           <textarea matInput rows="5" [formControl]="comentario" [maxlength]="maxComentario" required></textarea>
@@ -65,6 +76,7 @@ export interface DatosNotaDialogo {
             <mat-radio-button value="SOLO_DOCTORES">Solo doctores</mat-radio-button>
           </mat-radio-group>
         </fieldset>
+        @if (info()) { <dentapp-aviso kind="info" rol="status">{{ info() }}</dentapp-aviso> }
         @if (error()) {
           <dentapp-aviso kind="error" rol="alert">
             {{ error() }}
@@ -97,9 +109,12 @@ export class NotaDialogo {
   protected readonly errores = signal<ErroresNota>({});
   protected readonly error = signal('');
   protected readonly conflicto = signal(false);
+  protected readonly info = signal('');
   protected readonly enCurso = signal(false);
 
+  /** En edición solo se validan comentario y piezas (el API no admite cambiar fecha, presión ni pulso). */
   private borrador(): BorradorNota {
+    if (this.datos.nota) return { fechaAtencion: '', piezas: this.piezas.value, sistolica: '', diastolica: '', pulso: '', comentario: this.comentario.value };
     return {
       fechaAtencion: this.fecha.value,
       piezas: this.piezas.value,
@@ -118,6 +133,7 @@ export class NotaDialogo {
     const piezas = parsearPiezas(this.piezas.value) ?? [];
     this.enCurso.set(true);
     this.error.set('');
+    this.info.set('');
     this.conflicto.set(false);
     try {
       const nota = this.datos.nota;
@@ -159,7 +175,8 @@ export class NotaDialogo {
     }
     this.version = nueva.version;
     this.conflicto.set(false);
-    this.error.set('Recargamos la nota. Tu texto se conserva: revísalo y guarda de nuevo.');
+    this.error.set('');
+    this.info.set('Recargamos la nota. Tu texto se conserva: revísalo y guarda de nuevo.');
   }
 }
 

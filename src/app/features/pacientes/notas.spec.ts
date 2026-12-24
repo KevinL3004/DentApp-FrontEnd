@@ -41,17 +41,15 @@ describe('NotasPaciente', () => {
   });
   afterAll(() => abrir.mockRestore());
 
-  it('ENCARGADA y ASISTENTE solo leen: sin «Nueva nota», «Editar» ni adenda', async () => {
-    for (const rol of ['ASISTENTE_ENCARGADA', 'ASISTENTE'] as const) {
-      TestBed.resetTestingModule();
+  for (const rol of ['ASISTENTE_ENCARGADA', 'ASISTENTE'] as const) {
+    it(`${rol} solo lee: sin «Nueva nota», «Editar» ni adenda`, async () => {
       const { el } = await crear(rol, [nota()]);
       expect(texto(el)).toContain('Control');
       expect(texto(el)).not.toContain('Nueva nota');
       expect(texto(el)).not.toContain('Editar');
       expect(texto(el)).not.toContain('Agregar adenda');
-      el.remove();
-    }
-  });
+    });
+  }
 
   it('DOCTOR autor ve Nueva nota, Editar y Agregar adenda', async () => {
     const { el } = await crear('DOCTOR', [nota()]);
@@ -166,5 +164,26 @@ describe('NotasPaciente', () => {
     f.detectChanges();
     expect(servicio.crear).not.toHaveBeenCalled();
     expect((f.nativeElement as HTMLElement).textContent).toContain('Escribe el comentario de la nota.');
+  });
+
+  it('al editar, fecha/presión/pulso son de solo lectura y no se validan ni se envían', async () => {
+    const { MAT_DIALOG_DATA, MatDialogRef } = await import('@angular/material/dialog');
+    const base = nota({ presion: { sistolica: 120, diastolica: 80 }, pulso: 70 }).nota;
+    const cerrar = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: NotasService, useValue: servicio }, { provide: MAT_DIALOG_DATA, useValue: { pacienteId: 'p', nota: base } }, { provide: MatDialogRef, useValue: { close: cerrar } }],
+    });
+    servicio.editar.mockResolvedValue({});
+    const f = TestBed.createComponent(NotaDialogo);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('dentapp-campo input[type="date"]')).toBeNull();
+    expect(el.textContent).toContain('120/80');
+    const area = el.querySelector('textarea') as HTMLTextAreaElement;
+    area.value = 'Cambio';
+    area.dispatchEvent(new Event('input'));
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await f.whenStable();
+    expect(servicio.editar).toHaveBeenCalledWith('n1', 3, { comentario: 'Cambio' });
   });
 });
