@@ -102,6 +102,27 @@ export const routes: Routes = [
           },
         ],
       },
+      {
+        path: 'pacientes',
+        children: [
+          { path: '', pathMatch: 'full', title: 'Pacientes · DentApp', loadComponent: () => import('./features/pacientes/buscador').then((m) => m.BuscadorPacientes) },
+          {
+            // Los títulos no llevan el nombre del paciente (privacidad en el historial del navegador).
+            path: ':id',
+            loadComponent: () => import('./features/pacientes/expediente-shell').then((m) => m.ExpedienteShell),
+            children: [
+              { path: '', pathMatch: 'full', redirectTo: 'datos' },
+              { path: 'datos', title: 'Datos del paciente · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/pacientes/datos').then((m) => m.DatosPaciente) },
+              { path: 'historia', title: 'Historia clínica · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/pacientes/historia').then((m) => m.HistoriaClinica) },
+              { path: 'historia/versiones', title: 'Versiones de la historia · DentApp', canActivate: [rolGuard('DOCTOR')], loadComponent: () => import('./features/pacientes/historia-versiones').then((m) => m.HistoriaVersiones) },
+              { path: 'notas', title: 'Notas de evolución · DentApp', loadComponent: () => import('./features/pacientes/notas').then((m) => m.NotasPaciente) },
+              { path: 'plan', title: 'Plan de tratamiento · DentApp', loadComponent: () => import('./features/pacientes/proximamente').then((m) => m.Proximamente) },
+              { path: 'cuenta', title: 'Estado de cuenta · DentApp', loadComponent: () => import('./features/pacientes/proximamente').then((m) => m.Proximamente) },
+              { path: 'citas', title: 'Citas del paciente · DentApp', loadComponent: () => import('./features/pacientes/citas').then((m) => m.CitasPaciente) },
+            ],
+          },
+        ],
+      },
       { path: 'sin-acceso', title: 'Sin acceso · DentApp', loadComponent: () => import('./features/sistema/sin-acceso').then((m) => m.SinAcceso) },
     ],
   },
