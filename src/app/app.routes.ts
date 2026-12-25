@@ -94,6 +94,7 @@ export const routes: Routes = [
               { path: 'google', title: 'Google Calendar · DentApp', loadComponent: () => import('./features/administracion/agenda/google').then((m) => m.Google) },
             ],
           },
+          { path: 'tratamientos', title: 'Tratamientos · DentApp', loadComponent: () => import('./features/administracion/tratamientos/tratamientos').then((m) => m.Tratamientos) },
           {
             path: 'bitacora',
             canActivate: [rolGuard('DOCTOR')],
@@ -116,8 +117,8 @@ export const routes: Routes = [
               { path: 'historia', title: 'Historia clínica · DentApp', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./features/pacientes/historia').then((m) => m.HistoriaClinica) },
               { path: 'historia/versiones', title: 'Versiones de la historia · DentApp', canActivate: [rolGuard('DOCTOR')], loadComponent: () => import('./features/pacientes/historia-versiones').then((m) => m.HistoriaVersiones) },
               { path: 'notas', title: 'Notas de evolución · DentApp', loadComponent: () => import('./features/pacientes/notas').then((m) => m.NotasPaciente) },
-              { path: 'plan', title: 'Plan de tratamiento · DentApp', loadComponent: () => import('./features/pacientes/proximamente').then((m) => m.Proximamente) },
-              { path: 'cuenta', title: 'Estado de cuenta · DentApp', loadComponent: () => import('./features/pacientes/proximamente').then((m) => m.Proximamente) },
+              { path: 'plan', title: 'Plan de tratamiento · DentApp', loadComponent: () => import('./features/pacientes/plan').then((m) => m.PlanPaciente) },
+              { path: 'cuenta', title: 'Estado de cuenta · DentApp', loadComponent: () => import('./features/pacientes/cuenta').then((m) => m.CuentaPaciente) },
               { path: 'citas', title: 'Citas del paciente · DentApp', loadComponent: () => import('./features/pacientes/citas').then((m) => m.CitasPaciente) },
             ],
           },
