@@ -13,6 +13,7 @@ export function enlacesMenu(rol: Rol | undefined): EnlaceMenu[] {
   if (rol === 'DOCTOR' || rol === 'ASISTENTE_ENCARGADA') {
     lista.push({ ruta: '/administracion/usuarios', texto: 'Usuarios', exacto: false });
     lista.push({ ruta: '/administracion/agenda', texto: 'Agenda', exacto: false });
+    lista.push({ ruta: '/administracion/tratamientos', texto: 'Tratamientos', exacto: false });
   }
   if (rol === 'DOCTOR') lista.push({ ruta: '/administracion/bitacora', texto: 'Bitácora', exacto: false });
   return lista;
