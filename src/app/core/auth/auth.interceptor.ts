@@ -23,6 +23,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next: HttpHandlerFn) => 
   if (!base || !(req.url === base || req.url.startsWith(base + '/'))) return next(req);
 
   const ruta = req.url.slice(base.length);
+  if (ruta.startsWith('/portal/')) return next(req); // el portal del paciente tiene su propio interceptor y sesión
   const esIngreso = SIN_REFRESH.some((r) => ruta.startsWith(r));
   const tokenUsado = esIngreso ? null : auth.accessToken();
 

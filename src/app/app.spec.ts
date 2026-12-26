@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Component } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 
 describe('App', () => {
@@ -14,5 +15,20 @@ describe('App', () => {
     expect(el.querySelector('main#contenido')).not.toBeNull();
     // Es el primer elemento focalizable
     expect(el.querySelector('a, button')).toBe(link);
+  });
+
+  it('en /portal no se muestra nada del personal (ni «Cargando…» de su sesión ni su <main>): el portal trae el suyo', async () => {
+    @Component({ template: '<p id="portal-falso">portal</p>' })
+    class PortalFalso {}
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'portal/entrar', component: PortalFalso }])] });
+    const f = TestBed.createComponent(App);
+    f.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/portal/entrar');
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('#portal-falso')).not.toBeNull();
+    expect(el.querySelector('main#contenido')).toBeNull();
+    expect(el.querySelector('header')).toBeNull();
+    expect(el.textContent).not.toContain('Cargando');
   });
 });

@@ -7,6 +7,7 @@ import {
   soloConPasswordTemporalGuard,
   soloVisitanteGuard,
 } from './core/auth/auth.guards';
+import { portalContextoGuard, portalSesionGuard, portalSoloTemporalGuard, portalVisitanteGuard } from './core/portal/portal.guards';
 import { sinGuardarGuard } from './features/administracion/agenda/sin-guardar.guard';
 
 const GESTORES = ['DOCTOR', 'ASISTENTE_ENCARGADA'] as const;
@@ -48,6 +49,59 @@ export const routes: Routes = [
     path: 'sin-conexion',
     title: 'Sin conexión · DentApp',
     loadComponent: () => import('./features/sistema/sin-conexion').then((m) => m.SinConexion),
+  },
+
+  // Portal del paciente: sesión propia (no comparte nada con la del personal). Los títulos nunca llevan datos del paciente.
+  {
+    path: 'p',
+    loadComponent: () => import('./features/portal/portal-layout').then((m) => m.PortalLayout),
+    children: [
+      { path: ':slug', pathMatch: 'full', title: 'Tu clínica · DentApp', loadComponent: () => import('./features/portal/portal-clinica').then((m) => m.PortalClinica) },
+      { path: ':slug/registro', title: 'Crear cuenta · DentApp', loadComponent: () => import('./features/portal/portal-registro').then((m) => m.PortalRegistro) },
+    ],
+  },
+  {
+    path: 'portal',
+    loadComponent: () => import('./features/portal/portal-layout').then((m) => m.PortalLayout),
+    children: [
+      { path: 'entrar', canActivate: [portalVisitanteGuard], title: 'Entrar · DentApp', loadComponent: () => import('./features/portal/portal-entrar').then((m) => m.PortalEntrar) },
+      { path: 'solicitar-borrado', title: 'Eliminar mi cuenta · DentApp', loadComponent: () => import('./features/portal/portal-borrado').then((m) => m.PortalSolicitarBorrado) },
+      { path: 'eliminar-cuenta', title: 'Eliminar mi cuenta · DentApp', loadComponent: () => import('./features/portal/portal-borrado').then((m) => m.PortalEliminarCuenta) },
+      { path: 'cuenta-eliminada', title: 'Cuenta eliminada · DentApp', loadComponent: () => import('./features/portal/portal-borrado').then((m) => m.PortalCuentaEliminada) },
+      { path: 'sin-conexion', title: 'Sin conexión · DentApp', loadComponent: () => import('./features/portal/portal-sin-conexion').then((m) => m.PortalSinConexion) },
+      {
+        path: 'cambiar-password',
+        canActivate: [portalSesionGuard, portalSoloTemporalGuard],
+        data: { obligatorio: true },
+        title: 'Crea tu contraseña · DentApp',
+        loadComponent: () => import('./features/portal/portal-cambiar-password').then((m) => m.PortalCambiarPassword),
+      },
+      {
+        path: '',
+        canActivate: [portalSesionGuard],
+        children: [
+          { path: '', pathMatch: 'full', title: 'Inicio · DentApp', loadComponent: () => import('./features/portal/portal-inicio').then((m) => m.PortalInicio) },
+          { path: 'acceso', title: 'Pedir acceso · DentApp', loadComponent: () => import('./features/portal/portal-acceso').then((m) => m.PortalAcceso) },
+          { path: 'avisos', title: 'Avisos · DentApp', loadComponent: () => import('./features/portal/portal-avisos').then((m) => m.PortalAvisos) },
+          { path: 'mi-cuenta', title: 'Mi cuenta · DentApp', loadComponent: () => import('./features/portal/portal-mi-cuenta').then((m) => m.PortalMiCuenta) },
+          {
+            path: '',
+            canActivate: [portalContextoGuard],
+            children: [
+              { path: 'citas', title: 'Mis citas · DentApp', loadComponent: () => import('./features/portal/portal-citas').then((m) => m.PortalCitas) },
+              { path: 'apartar', title: 'Apartar cita · DentApp', loadComponent: () => import('./features/portal/portal-apartar').then((m) => m.PortalApartar) },
+              { path: 'citas/:id/comprobante', title: 'Subir comprobante · DentApp', loadComponent: () => import('./features/portal/portal-comprobante').then((m) => m.PortalComprobante) },
+              { path: 'mis-datos', title: 'Mis datos · DentApp', loadComponent: () => import('./features/portal/portal-mi-informacion').then((m) => m.PortalMisDatos) },
+              { path: 'historia', title: 'Mi historia · DentApp', loadComponent: () => import('./features/portal/portal-mi-informacion').then((m) => m.PortalHistoria) },
+              { path: 'evolucion', title: 'Mi evolución · DentApp', loadComponent: () => import('./features/portal/portal-mi-informacion').then((m) => m.PortalEvolucion) },
+              { path: 'plan', title: 'Mi plan · DentApp', loadComponent: () => import('./features/portal/portal-plan').then((m) => m.PortalPlan) },
+              { path: 'estado-de-cuenta', title: 'Estado de cuenta · DentApp', loadComponent: () => import('./features/portal/portal-estado-cuenta').then((m) => m.PortalEstadoCuenta) },
+            ],
+          },
+        ],
+      },
+      { path: '**', redirectTo: '' },
+    ],
   },
 
   // Área protegida: exige sesión; los pasos obligatorios (códigos, contraseña temporal) tienen prioridad.

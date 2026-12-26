@@ -49,6 +49,17 @@ describe('authInterceptor', () => {
     expect(http.expectOne('https://otro.example/x').request.headers.has('Authorization')).toBe(false);
   });
 
+  it('no toca /portal/*: el portal del paciente tiene su propia sesión (sin Bearer del personal, sin refresh)', async () => {
+    client.get(`${API}/portal/cuenta`).subscribe({ error: () => undefined });
+    const r = http.expectOne(`${API}/portal/cuenta`);
+    expect(r.request.headers.has('Authorization')).toBe(false);
+    r.flush({ codigo: 'SESION_INVALIDA' }, { status: 401, statusText: 'x' });
+    await flushAsync();
+    expect(auth.renovar).not.toHaveBeenCalled();
+    expect(auth.expirar).not.toHaveBeenCalled();
+    expect(auth.accessToken).not.toHaveBeenCalled();
+  });
+
   it('no añade Bearer en login, MFA ni refresh', () => {
     for (const ruta of ['/auth/login', '/auth/mfa/verificacion', '/auth/refresh']) {
       client.post(`${API}${ruta}`, {}).subscribe();
