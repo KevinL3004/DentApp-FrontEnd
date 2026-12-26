@@ -89,6 +89,19 @@ export interface DoctorOpcion {
   nombre: string;
 }
 
+/** Motivo de rechazo activo; `pideTexto` (solo «Otro») exige el detalle. */
+export interface MotivoRechazoOpcion {
+  id: string;
+  nombre: string;
+  pideTexto: boolean;
+}
+
+/** `GET /planes/opciones` (todo el personal): lo mínimo para crear, realizar y rechazar planes. */
+export interface OpcionesPlan {
+  doctores: DoctorOpcion[];
+  motivosRechazo: MotivoRechazoOpcion[];
+}
+
 // ---------- Estado de cuenta ----------
 
 export type TipoMovimiento = 'CARGO' | 'PAGO' | 'ABONO';
@@ -106,6 +119,12 @@ export interface Movimiento {
   saldoAcumulado: string;
   /** Solo DOCTOR y ENCARGADA. */
   motivos?: { ajuste?: string; exoneracion?: string; anulacion?: string };
+  /** Solo en filas PAGO/ABONO (nunca en CARGO): identifican el pago para adjuntar, ver comprobante y anular. */
+  pagoId?: string;
+  pagoVersion?: number;
+  tieneComprobante?: boolean;
+  /** Id del comprobante vigente (`GET /archivos/:id/url`); solo si `tieneComprobante`. */
+  comprobanteArchivoId?: string;
 }
 
 export interface EstadoCuenta {

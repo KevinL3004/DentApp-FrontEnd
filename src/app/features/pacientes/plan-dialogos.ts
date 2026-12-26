@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import { EntradaCatalogo } from '../../core/agenda/agenda.models';
 import { Intencion } from '../../core/agenda/intencion';
 import { leerError } from '../../core/http/api-error';
 import { mensajeErrorPlan, planActivoExistente, planDesactualizado } from '../../core/pacientes/errores-plan';
-import { DoctorOpcion, LineaPlan, MedioAceptacion, Plan, Tratamiento } from '../../core/pacientes/plan.models';
+import { DoctorOpcion, LineaPlan, MedioAceptacion, MotivoRechazoOpcion, Plan, Tratamiento } from '../../core/pacientes/plan.models';
 import { PlanService } from '../../core/pacientes/plan.service';
 import { MAX_CARGO_CENTAVOS, MAX_MOTIVO, PermisosPlan, dineroApi, validarMotivo } from '../../core/pacientes/plan.util';
 import { Aviso } from '../../shared/aviso/aviso';
@@ -166,7 +166,7 @@ export interface DatosAccionPlan {
   linea?: LineaPlan;
   doctores?: DoctorOpcion[];
   /** Solo para «rechazar». */
-  motivos?: EntradaCatalogo[];
+  motivos?: MotivoRechazoOpcion[];
 }
 
 const TITULO: Record<TipoAccionPlan, string> = {
@@ -219,7 +219,7 @@ const BOTON: Record<TipoAccionPlan, string> = {
                 <dentapp-campo etiqueta="Detalle" [control]="texto" [maxlength]="maxMotivo" [contador]="true" />
               }
             } @else {
-              <dentapp-aviso kind="warning" rol="note">No hay motivos de rechazo disponibles. Agrégalos en Administración → Agenda → Catálogos.</dentapp-aviso>
+              <dentapp-aviso kind="warning" rol="note">No hay motivos de rechazo disponibles. Pide a la encargada que los agregue en Administración → Agenda → Catálogos.</dentapp-aviso>
             }
           }
           @case ('realizar') {
@@ -280,7 +280,7 @@ export class AccionPlanDialogo {
   protected readonly sinMotivos = () => this.datos.tipo === 'rechazar' && !(this.datos.motivos && this.datos.motivos.length > 0);
 
   constructor() {
-    this.motivoId.valueChanges.subscribe((v) => this.motivoElegido.set(v));
+    this.motivoId.valueChanges.pipe(takeUntilDestroyed()).subscribe((v) => this.motivoElegido.set(v));
   }
 
   /** Valida y devuelve el cuerpo; `null` si hay errores (ya mostrados en los campos). */

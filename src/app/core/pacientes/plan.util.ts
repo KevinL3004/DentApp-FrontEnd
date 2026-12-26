@@ -15,8 +15,8 @@ const esGestor = (rol: Rol | undefined): boolean => rol === 'DOCTOR' || rol === 
 
 /**
  * Qué puede usar cada rol en Plan, Cuenta y Catálogo (comodidad de interfaz: el API siempre revalida).
- * `crearPlan` y `rechazar` van con los gestores porque el API solo entrega la lista de doctores y el catálogo de
- * motivos de rechazo a DOCTOR y ENCARGADA (pendiente de backend para la ASISTENTE).
+ * Todo el personal crea y rechaza planes (`GET /planes/opciones` da doctores y motivos a los tres roles);
+ * el resto de acciones sensibles son de los gestores (DOCTOR y ENCARGADA).
  */
 export interface PermisosPlan {
   personal: boolean;
@@ -29,14 +29,15 @@ export interface PermisosPlan {
   verMotivos: boolean;
   verRetenido: boolean;
   reemplazarComprobante: boolean;
+  anularPago: boolean;
 }
 
 export function permisosPlan(rol: Rol | undefined): PermisosPlan {
   const g = esGestor(rol);
   return {
     personal: g || rol === 'ASISTENTE',
-    crearPlan: g,
-    rechazar: g,
+    crearPlan: g || rol === 'ASISTENTE',
+    rechazar: g || rol === 'ASISTENTE',
     cambiarPrecios: g,
     corregir: g,
     reactivar: g,
@@ -44,6 +45,7 @@ export function permisosPlan(rol: Rol | undefined): PermisosPlan {
     verMotivos: g,
     verRetenido: g,
     reemplazarComprobante: g,
+    anularPago: g,
   };
 }
 

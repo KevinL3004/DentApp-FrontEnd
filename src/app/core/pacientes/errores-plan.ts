@@ -37,6 +37,7 @@ const POR_CODIGO: Record<string, string> = {
   SIN_CAMBIOS: 'No hay nada que cambiar.',
   REFERENCIA_REQUERIDA: 'Escribe la referencia o boleta del pago.',
   FECHA_PAGO_INVALIDA: 'La fecha del pago no es válida: no puede ser futura ni de hace más de 60 días.',
+  PAGO_YA_ANULADO: 'Ese pago ya estaba anulado. Actualizamos la pantalla.',
   ARCHIVO_TIPO_NO_PERMITIDO: 'Usa una imagen JPG o PNG.',
   ARCHIVO_MUY_GRANDE: 'La imagen supera 5 MB.',
 };
@@ -58,6 +59,12 @@ export function planDesactualizado(e: unknown): boolean {
   const r = leerError(e);
   if (r.status !== 409 && r.status !== 422) return false;
   return ['VERSION_DESACTUALIZADA', 'TRANSICION_INVALIDA', 'PLAN_NO_ACEPTADO', 'PLAN_NO_EDITABLE', 'LINEA_NO_EDITABLE', 'LINEA_NO_PENDIENTE'].includes(r.codigo ?? '');
+}
+
+/** Errores que obligan a recargar la cuenta (el pago cambió o ya estaba anulado). */
+export function pagoDesactualizado(e: unknown): boolean {
+  const r = leerError(e);
+  return r.status === 409 && (r.codigo === 'VERSION_DESACTUALIZADA' || r.codigo === 'PAGO_YA_ANULADO');
 }
 
 /** `planId` del 409 `PLAN_ACTIVO_EXISTE` (para «Abrir ese plan»); solo si es un UUID. */
