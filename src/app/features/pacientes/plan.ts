@@ -324,9 +324,11 @@ export class PlanPaciente {
       maxWidth: '480px',
       data: {
         titulo: 'Reactivar plan', cuerpo: 'El plan volverá a estar propuesto y se podrá aceptar de nuevo.', accion: 'Reactivar',
-        ejecutar: () => {
+        ejecutar: async () => {
           const { opId } = this.intencion.para(`reactivar:${plan.id}`);
-          return this.servicio.reactivar(plan.id, opId, plan.version);
+          const r = await this.servicio.reactivar(plan.id, opId, plan.version);
+          this.intencion.concluir(); // aplicado: la próxima reactivación es otra intención (otro opId)
+          return r;
         },
         mensajeError: (e: unknown) => {
           if (leerError(e).codigo === 'OP_ID_EN_USO') this.intencion.concluir();

@@ -223,6 +223,32 @@ describe('PlanPaciente', () => {
       expect([v1, v2]).toEqual([5, 6]);
     });
 
+    it('reactivar con éxito dos veces seguidas en la misma pantalla usa opId distintos', async () => {
+      abrirConfirmar();
+      servicio.reactivar.mockResolvedValue(plan());
+      const { f } = await crear('DOCTOR', [plan({ estado: 'VENCIDO' })]);
+      const c = f.componentInstance as unknown as { reactivar(p: Plan): void };
+      const ejecutar = () => (abrir.mock.calls.at(-1)![1] as { data: { ejecutar: () => Promise<unknown> } }).data.ejecutar();
+      c.reactivar(plan({ estado: 'VENCIDO', version: 5 }));
+      await ejecutar();
+      c.reactivar(plan({ estado: 'VENCIDO', version: 5 })); // el plan volvió a vencer con la misma versión visible
+      await ejecutar();
+      const [[, op1], [, op2]] = servicio.reactivar.mock.calls;
+      expect(op1).toMatch(/^[0-9a-f-]{36}$/);
+      expect(op2).not.toBe(op1);
+    });
+
+    it('guardar la misma línea con éxito dos veces usa opId distintos', async () => {
+      servicio.agregarLinea.mockResolvedValue(plan());
+      const { f } = await crear('DOCTOR', [plan()]);
+      const c = f.componentInstance as unknown as { guardarLinea(p: Plan, l: undefined, e: LineaListaParaEnviar): Promise<void> };
+      const entrada = { nombre: 'Resina', entrada: { catalogoId: 'c1', piezas: [16] } } as LineaListaParaEnviar;
+      await c.guardarLinea(plan({ version: 2 }), undefined, entrada);
+      await c.guardarLinea(plan({ version: 2 }), undefined, entrada);
+      const [op1, op2] = servicio.agregarLinea.mock.calls.map((x) => x[1]);
+      expect(op2).not.toBe(op1);
+    });
+
     it('guardar una línea: reintentar con otra versión del plan reutiliza el opId; otro contenido lo renueva', async () => {
       servicio.agregarLinea.mockRejectedValueOnce(errorHttp(0)).mockResolvedValue(plan());
       const { f } = await crear('DOCTOR', [plan()]);

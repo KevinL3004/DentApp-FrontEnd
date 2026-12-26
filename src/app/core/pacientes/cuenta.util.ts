@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import { diasEntre, instanteLocal, partesLocales } from '../../shared/util/fechas';
 import { parsearMonto, TEXTO_ERROR_MONTO } from '../../shared/util/moneda';
 import { MAX_PAGO_CENTAVOS } from './plan.util';
@@ -136,14 +137,25 @@ export function clavesMovimientos(movimientos: Pick<Movimiento, 'fecha' | 'tipo'
   });
 }
 
-/** Solo se abre un enlace de comprobante `https` (o `http` en localhost, como la API en desarrollo). */
-export function urlComprobanteSegura(texto: unknown): string | null {
+/**
+ * Solo se abre un enlace de comprobante `https`; `http` únicamente en localhost y solo fuera de producción
+ * (`permitirLocal`, por defecto `isDevMode()`: en el build de producción nunca).
+ */
+export function urlComprobanteSegura(texto: unknown, permitirLocal: boolean = isDevMode()): string | null {
   if (typeof texto !== 'string') return null;
   try {
     const u = new URL(texto);
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    return u.protocol === 'https:' || (u.protocol === 'http:' && local) ? u.href : null;
+    return u.protocol === 'https:' || (permitirLocal && u.protocol === 'http:' && local) ? u.href : null;
   } catch {
     return null;
   }
 }
+
+/** Texto del 403 de cada acción por fila (el API revalida el rol). */
+export const ACCESO_CUENTA = {
+  ver: 'Tu rol no permite ver este comprobante.',
+  adjuntar: 'Tu rol no permite adjuntar comprobantes.',
+  reemplazar: 'Solo el doctor o la encargada pueden reemplazar un comprobante.',
+  anular: 'Solo el doctor o la encargada pueden anular pagos.',
+} as const;

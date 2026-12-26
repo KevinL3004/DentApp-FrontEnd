@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { Intencion } from '../../core/agenda/intencion';
 import { leerError } from '../../core/http/api-error';
 import { CuentaService } from '../../core/pacientes/cuenta.service';
+import { ACCESO_CUENTA } from '../../core/pacientes/cuenta.util';
 import { mensajeErrorCuenta, pagoDesactualizado } from '../../core/pacientes/errores-plan';
 import { MAX_MOTIVO, validarMotivo } from '../../core/pacientes/plan.util';
 import { Aviso } from '../../shared/aviso/aviso';
@@ -77,10 +78,10 @@ export class AnularPagoDialogo {
     } catch (e) {
       if (leerError(e).codigo === 'OP_ID_EN_USO') this.intencion.concluir();
       if (pagoDesactualizado(e)) {
-        this.ref.close({ desactualizado: mensajeErrorCuenta(e) });
+        this.ref.close({ desactualizado: mensajeErrorCuenta(e, { acceso: ACCESO_CUENTA.anular }) });
         return;
       }
-      this.error.set(mensajeErrorCuenta(e));
+      this.error.set(mensajeErrorCuenta(e, { acceso: ACCESO_CUENTA.anular }));
       this.enCurso.set(false);
       this.ref.disableClose = false;
     }

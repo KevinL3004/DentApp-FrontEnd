@@ -8,7 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Intencion } from '../../core/agenda/intencion';
 import { leerError } from '../../core/http/api-error';
 import { CuentaService } from '../../core/pacientes/cuenta.service';
-import { BorradorAbono, ErroresAbono, MAX_REFERENCIA, MEDIOS_PAGO, hoyGuatemala, instantePago, validarAbono, validarComprobante } from '../../core/pacientes/cuenta.util';
+import { ACCESO_CUENTA, BorradorAbono, ErroresAbono, MAX_REFERENCIA, MEDIOS_PAGO, hoyGuatemala, instantePago, validarAbono, validarComprobante } from '../../core/pacientes/cuenta.util';
 import { mensajeErrorCuenta } from '../../core/pacientes/errores-plan';
 import { MedioPago } from '../../core/pacientes/plan.models';
 import { Aviso } from '../../shared/aviso/aviso';
@@ -159,7 +159,7 @@ export class AbonoDialogo {
       await this.servicio.adjuntarComprobante(id, archivo);
       this.adjuntado.set(true);
     } catch (e) {
-      this.errorComprobante.set(mensajeErrorCuenta(e));
+      this.errorComprobante.set(mensajeErrorCuenta(e, { acceso: ACCESO_CUENTA.adjuntar }));
     } finally {
       this.subiendo.set(false);
     }

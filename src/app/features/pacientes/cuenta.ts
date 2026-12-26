@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 import { CuentaService } from '../../core/pacientes/cuenta.service';
 import {
-  AccionesPago, accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, movimientoAnulado, restaAlSaldo, textoEstadoMovimiento, urlComprobanteSegura, validarComprobante,
+  ACCESO_CUENTA, AccionesPago, accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, movimientoAnulado, restaAlSaldo, textoEstadoMovimiento, urlComprobanteSegura, validarComprobante,
 } from '../../core/pacientes/cuenta.util';
 import { mensajeErrorCuenta } from '../../core/pacientes/errores-plan';
 import { ExpedienteStore } from '../../core/pacientes/expediente.store';
@@ -17,6 +17,9 @@ import { State } from '../../shared/state/state';
 import { fechaCorta } from '../../shared/util/fechas';
 import { AbonoDialogo, DatosAbonoDialogo, ResultadoAbonoDialogo } from './abono-dialogo';
 import { AnularPagoDialogo, DatosAnularPago, ResultadoAnularPago } from './anular-pago-dialogo';
+
+/** Vida del enlace mostrado cuando el navegador bloquea la ventana (la URL firmada dura ≈ 5 min). */
+export const ENLACE_MS = 5 * 60 * 1000;
 
 /** Una fila del estado de cuenta con su clave estable y las acciones que le tocan al rol. */
 interface FilaCuenta {
@@ -115,7 +118,7 @@ export function textoSaldoCuenta(saldo: string): string {
                               <button mat-stroked-button type="button" class="btn-neutro" [attr.aria-disabled]="ocupado() === f.acc.pagoId" [attr.aria-label]="'Ver comprobante: ' + etiquetaFila(m)" (click)="ver(f)">Ver comprobante</button>
                             }
                             @if (f.acc.adjuntar || f.acc.reemplazar) {
-                              <button mat-stroked-button type="button" class="btn-neutro" [attr.aria-disabled]="ocupado() === f.acc.pagoId" [attr.aria-label]="(f.acc.reemplazar ? 'Reemplazar comprobante: ' : 'Adjuntar comprobante: ') + etiquetaFila(m)" (click)="elegirArchivo(f.acc.pagoId!, archivo)">{{ f.acc.reemplazar ? 'Reemplazar comprobante' : 'Adjuntar comprobante' }}</button>
+                              <button mat-stroked-button type="button" class="btn-neutro" [attr.aria-disabled]="ocupado() === f.acc.pagoId" [attr.aria-label]="(f.acc.reemplazar ? 'Reemplazar comprobante: ' : 'Adjuntar comprobante: ') + etiquetaFila(m)" (click)="elegirArchivo(f.acc.pagoId!, f.acc.reemplazar, archivo)">{{ f.acc.reemplazar ? 'Reemplazar comprobante' : 'Adjuntar comprobante' }}</button>
                             }
                             @if (f.acc.anular) {
                               <button mat-stroked-button type="button" class="btn-peligro" [attr.aria-label]="'Anular pago: ' + etiquetaFila(m)" (click)="anularPago(m)">Anular pago</button>
@@ -169,11 +172,14 @@ export class CuentaPaciente {
 
   /** Pago al que se le va a adjuntar el archivo que elija la persona. */
   private pagoParaAdjuntar: string | null = null;
+  private reemplaza = false;
+  private temporizadorEnlace: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     effect(() => {
       if (this.store.id()) untracked(() => void this.cargar());
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizadorEnlace));
   }
 
   /** «Abono a cuenta · Q 150.00 (05/01/2027)»: identifica la fila para lectores de pantalla. */
@@ -247,18 +253,26 @@ export class CuentaPaciente {
         ventana?.close();
         this.errorAccion.set('Comprobante no disponible.');
       } else if (ventana) ventana.location.replace(url);
-      else this.enlace.set(url);
+      else this.mostrarEnlace(url);
     } catch (e) {
       ventana?.close();
-      this.errorAccion.set(mensajeErrorCuenta(e, { noEncontrado: 'Comprobante no disponible.' }));
+      this.errorAccion.set(mensajeErrorCuenta(e, { noEncontrado: 'Comprobante no disponible.', acceso: ACCESO_CUENTA.ver }));
     } finally {
       this.ocupado.set(null);
     }
   }
 
-  protected elegirArchivo(pagoId: string, entrada: HTMLInputElement): void {
+  /** El enlace firmado caduca en unos minutos: se retira a los 5 min (o al salir de la pantalla). */
+  private mostrarEnlace(url: string): void {
+    this.enlace.set(url);
+    clearTimeout(this.temporizadorEnlace);
+    this.temporizadorEnlace = setTimeout(() => this.enlace.set(null), ENLACE_MS);
+  }
+
+  protected elegirArchivo(pagoId: string, reemplaza: boolean, entrada: HTMLInputElement): void {
     if (this.ocupado()) return;
     this.pagoParaAdjuntar = pagoId;
+    this.reemplaza = reemplaza;
     entrada.click();
   }
 
@@ -267,6 +281,7 @@ export class CuentaPaciente {
     const archivo = entrada.files?.[0];
     entrada.value = '';
     const pagoId = this.pagoParaAdjuntar;
+    const reemplaza = this.reemplaza;
     this.pagoParaAdjuntar = null;
     if (!archivo || !pagoId || this.ocupado()) return;
     this.errorAccion.set('');
@@ -281,7 +296,7 @@ export class CuentaPaciente {
       await this.servicio.adjuntarComprobante(pagoId, archivo);
       this.snack.open('Comprobante adjuntado.', undefined, { duration: 5000 });
     } catch (e) {
-      this.errorAccion.set(mensajeErrorCuenta(e));
+      this.errorAccion.set(mensajeErrorCuenta(e, { acceso: reemplaza ? ACCESO_CUENTA.reemplazar : ACCESO_CUENTA.adjuntar }));
     } finally {
       this.ocupado.set(null);
     }

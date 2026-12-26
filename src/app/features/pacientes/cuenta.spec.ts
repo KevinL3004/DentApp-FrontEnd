@@ -9,7 +9,7 @@ import { EstadoCuenta, Movimiento } from '../../core/pacientes/plan.models';
 import { hoyGuatemala } from '../../core/pacientes/cuenta.util';
 import { AbonoDialogo } from './abono-dialogo';
 import { AnularPagoDialogo } from './anular-pago-dialogo';
-import { CuentaPaciente, textoSaldoCuenta } from './cuenta';
+import { CuentaPaciente, ENLACE_MS, textoSaldoCuenta } from './cuenta';
 
 const cuenta = (extra: Partial<EstadoCuenta> = {}): EstadoCuenta => ({
   saldo: '50.00',
@@ -285,6 +285,97 @@ describe('CuentaPaciente: acciones por fila', () => {
     await asentar(f);
     expect(servicio.estadoCuenta.mock.calls.length).toBe(cargas + 1);
     expect(el.textContent).toContain('Otra persona modificó esto.');
+  });
+
+  it('Ver comprobante: 403 y 429 muestran su texto, cierran la ventana en blanco y no rompen la fila', async () => {
+    for (const [error, texto] of [[errorHttp(403), 'Tu rol no permite ver este comprobante.'], [errorHttp(429), 'Demasiados intentos. Espera un momento.']] as const) {
+      servicio.urlArchivo.mockReset();
+      servicio.urlArchivo.mockRejectedValue(error);
+      ventana.close.mockReset();
+      const { f, el } = await crear('ASISTENTE');
+      [...filas(el)[2].querySelectorAll('button')][0].click();
+      await asentar(f);
+      expect(el.textContent).toContain(texto);
+      expect(ventana.close).toHaveBeenCalled();
+      expect(botones(filas(el)[2])).toEqual(['Ver comprobante']);
+      document.querySelectorAll('dentapp-cuenta-paciente').forEach((n) => n.remove());
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('Adjuntar y Reemplazar: el 403 y el 429 dicen lo que corresponde a cada acción', async () => {
+    const casos: [Parameters<typeof authCon>[0], number, string, unknown, string][] = [
+      ['ASISTENTE', 1, 'Adjuntar comprobante', errorHttp(403, 'ACCION_NO_PERMITIDA'), 'Tu rol no permite adjuntar comprobantes.'],
+      ['DOCTOR', 2, 'Reemplazar comprobante', errorHttp(403, 'ACCION_NO_PERMITIDA'), 'Solo el doctor o la encargada pueden reemplazar un comprobante.'],
+      ['ASISTENTE', 1, 'Adjuntar comprobante', errorHttp(429), 'Demasiados intentos. Espera un momento.'],
+    ];
+    for (const [rol, fila, etiqueta, error, esperado] of casos) {
+      servicio.adjuntarComprobante.mockReset();
+      servicio.adjuntarComprobante.mockRejectedValue(error);
+      const { f, el } = await crear(rol);
+      const entrada = el.querySelector<HTMLInputElement>('input[type=file]')!;
+      vi.spyOn(entrada, 'click').mockImplementation(() => undefined);
+      [...filas(el)[fila].querySelectorAll('button')].find((b) => b.textContent?.trim() === etiqueta)!.click();
+      Object.defineProperty(entrada, 'files', { value: [new File(['x'], 'a.png', { type: 'image/png' })], configurable: true });
+      entrada.dispatchEvent(new Event('change'));
+      await asentar(f);
+      expect(el.textContent).toContain(esperado);
+      document.querySelectorAll('dentapp-cuenta-paciente').forEach((n) => n.remove());
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('`ocupado` bloquea el doble clic: mientras se pide la URL, otro clic no repite la petición ni abre otra ventana', async () => {
+    let resolver!: (v: unknown) => void;
+    servicio.urlArchivo.mockReturnValue(new Promise((r) => (resolver = r)));
+    const { f, el } = await crear('ASISTENTE');
+    const ver = [...filas(el)[2].querySelectorAll('button')][0];
+    ver.click();
+    ver.click();
+    await asentar(f);
+    expect(servicio.urlArchivo).toHaveBeenCalledTimes(1);
+    expect(abrirVentana).toHaveBeenCalledTimes(1);
+    expect(ver.getAttribute('aria-disabled')).toBe('true');
+    resolver({ url: 'https://almacen.test/c', expiraEn: '' });
+    await asentar(f);
+    expect(ver.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('Anular pago: tras un cambio de versión el aviso sobrevive a la recarga, incluso si la recarga falla', async () => {
+    abrir.mockReturnValue({ afterClosed: () => of({ desactualizado: 'Otra persona modificó esto.' }) } as never);
+    const { f, el } = await crear('DOCTOR');
+    servicio.estadoCuenta.mockRejectedValue(errorHttp(500)); // la recarga silenciosa falla
+    [...filas(el)[1].querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Anular pago')!.click();
+    await asentar(f);
+    await asentar(f);
+    expect(el.textContent).toContain('Otra persona modificó esto.');
+    expect(filas(el)).toHaveLength(4); // la tabla anterior sigue visible
+  });
+
+  it('el enlace de «ventana bloqueada» desaparece a los 5 minutos y al salir de la pantalla', async () => {
+    abrirVentana.mockReturnValue(null);
+    servicio.urlArchivo.mockResolvedValue({ url: 'https://almacen.test/c', expiraEn: '' });
+    const programar = vi.spyOn(globalThis, 'setTimeout');
+    const cancelar = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      const { f, el } = await crear('ASISTENTE');
+      [...filas(el)[2].querySelectorAll('button')][0].click();
+      await asentar(f);
+      expect(el.querySelector('a.enlace')).toBeTruthy();
+      const i = programar.mock.calls.findIndex((c) => c[1] === ENLACE_MS);
+      expect(i).toBeGreaterThanOrEqual(0);
+      (programar.mock.calls[i][0] as () => void)();
+      f.detectChanges();
+      expect(el.querySelector('a.enlace')).toBeNull();
+      [...filas(el)[2].querySelectorAll('button')][0].click();
+      await asentar(f);
+      const id = programar.mock.results[programar.mock.calls.map((c) => c[1]).lastIndexOf(ENLACE_MS)].value;
+      f.destroy();
+      expect(cancelar).toHaveBeenCalledWith(id);
+    } finally {
+      programar.mockRestore();
+      cancelar.mockRestore();
+    }
   });
 
   it('track por id estable: al llegar una fila nueva antes, las filas de pago conservan su elemento', async () => {

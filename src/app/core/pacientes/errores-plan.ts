@@ -88,10 +88,11 @@ export function mensajeErrorPlan(e: unknown, ctx: ContextoPlan = {}): string {
   return mensajeErrorExpediente(e, { acceso: ctx.acceso });
 }
 
-/** Cuenta y comprobantes: el 403 por reemplazo de comprobante tiene su propio texto. */
+/** Cuenta y comprobantes: el 403 depende de la acción (`ctx.acceso`); por defecto, el del reemplazo de comprobante. */
 export function mensajeErrorCuenta(e: unknown, ctx: ContextoPlan = {}): string {
   const r = leerError(e);
-  if (r.status === 403 && r.codigo === 'ACCION_NO_PERMITIDA') return 'Solo el doctor o la encargada pueden reemplazar un comprobante.';
+  // Sin contexto, el 403 de la cuenta es el del reemplazo de comprobante; cada acción pasa su propio texto en `acceso`.
+  if (r.status === 403 && r.codigo === 'ACCION_NO_PERMITIDA') return ctx.acceso ?? 'Solo el doctor o la encargada pueden reemplazar un comprobante.';
   if (r.status === 404) return ctx.noEncontrado ?? 'No encontramos el pago o el paciente. Puede que ya no esté disponible.';
   if (r.status === 409 && r.codigo === 'TRANSICION_INVALIDA') return 'El pago está anulado y no admite comprobante.';
   if (r.status === 422 && r.codigo === 'MONTO_INVALIDO') return 'Ingresa un monto mayor que cero y hasta Q 20,000.00.';

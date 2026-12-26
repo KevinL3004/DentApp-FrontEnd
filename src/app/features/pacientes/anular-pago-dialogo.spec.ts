@@ -85,15 +85,41 @@ describe('AnularPagoDialogo', () => {
     }
   });
 
-  it('403 y 404 se muestran en el diálogo y permiten reintentar', async () => {
-    servicio.anularPago.mockRejectedValueOnce(errorHttp(403, 'ROL_NO_PERMITIDO')).mockRejectedValueOnce(errorHttp(404));
+  it('403 y 404 se muestran en el diálogo y permiten reintentar; el 403 habla de anular, no de comprobantes', async () => {
+    servicio.anularPago.mockRejectedValueOnce(errorHttp(403, 'ACCION_NO_PERMITIDA')).mockRejectedValueOnce(errorHttp(404));
     const { el, escribir, enviar } = abrir();
     escribir('Error de captura');
     await enviar();
-    expect(el.textContent).toContain('Tu rol no permite esta acción.');
+    expect(el.textContent).toContain('Solo el doctor o la encargada pueden anular pagos.');
+    expect(el.textContent).not.toContain('comprobante');
     expect(cerrar).not.toHaveBeenCalled();
     await enviar();
     expect(el.textContent).toContain('No encontramos el pago');
     expect(cerrar).not.toHaveBeenCalled();
+  });
+
+  it('429: avisa, no cierra y el reintento reutiliza el mismo opId (el servidor no procesó nada)', async () => {
+    servicio.anularPago.mockRejectedValueOnce(errorHttp(429)).mockResolvedValue({});
+    const { el, escribir, enviar } = abrir();
+    escribir('Error de captura');
+    await enviar();
+    expect(el.textContent).toContain('Demasiados intentos. Espera un momento.');
+    expect(cerrar).not.toHaveBeenCalled();
+    await enviar();
+    expect(servicio.anularPago.mock.calls[1][1]).toBe(servicio.anularPago.mock.calls[0][1]);
+    expect(cerrar).toHaveBeenCalledWith(true);
+  });
+
+  it('el doble envío mientras la petición sigue en curso solo anula una vez', async () => {
+    let resolver!: (v: unknown) => void;
+    servicio.anularPago.mockReturnValue(new Promise((r) => (resolver = r)));
+    const { f, escribir, enviar } = abrir();
+    escribir('Error de captura');
+    void enviar();
+    await enviar();
+    expect(servicio.anularPago).toHaveBeenCalledTimes(1);
+    resolver({});
+    await f.whenStable();
+    expect(cerrar).toHaveBeenCalledWith(true);
   });
 });

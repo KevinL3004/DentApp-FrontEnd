@@ -53,6 +53,17 @@ describe('AccionPlanDialogo', () => {
     expect(cerrar).toHaveBeenCalledWith(expect.objectContaining({ estado: 'ACEPTADO' }));
   });
 
+  it('realizar: reintentar tras un fallo de red reutiliza el opId (el diálogo se cierra al tener éxito, la acción siguiente abre otro)', async () => {
+    servicio.realizar.mockRejectedValueOnce(errorHttp(0)).mockResolvedValue(plan({ estado: 'ACEPTADO' }));
+    const { enviar } = montar(AccionPlanDialogo, datos({ tipo: 'realizar', plan: plan({ estado: 'ACEPTADO' }), linea: linea() }), '');
+    await enviar();
+    await enviar();
+    const [op1, op2] = servicio.realizar.mock.calls.map((c) => c[2]);
+    expect(servicio.realizar).toHaveBeenCalledTimes(2);
+    expect(op2).toBe(op1);
+    expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+
   it('rechazar: exige motivo; «Otro» exige detalle', async () => {
     const motivos = [{ id: 'm1', nombre: 'Precio', pideTexto: false, activo: true }, { id: 'm2', nombre: 'Otro', pideTexto: true, activo: true }] as EntradaCatalogo[];
     servicio.rechazar.mockResolvedValue(plan({ estado: 'RECHAZADO' }));

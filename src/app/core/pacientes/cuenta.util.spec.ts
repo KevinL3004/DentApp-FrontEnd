@@ -123,4 +123,12 @@ describe('urlComprobanteSegura', () => {
     expect(urlComprobanteSegura('no es url')).toBeNull();
     expect(urlComprobanteSegura(undefined)).toBeNull();
   });
+  it('en producción (permitirLocal = false) http://localhost tampoco se abre, https sí', () => {
+    expect(urlComprobanteSegura('http://localhost:9000/x', false)).toBeNull();
+    expect(urlComprobanteSegura('http://127.0.0.1/x', false)).toBeNull();
+    expect(urlComprobanteSegura('https://almacen.test/x', false)).toBe('https://almacen.test/x');
+  });
+  it('por defecto sigue isDevMode(): las pruebas corren en modo desarrollo', () => {
+    expect(urlComprobanteSegura('http://localhost:9000/x')).toBe('http://localhost:9000/x');
+  });
 });

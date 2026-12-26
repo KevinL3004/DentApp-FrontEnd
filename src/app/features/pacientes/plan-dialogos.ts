@@ -146,7 +146,9 @@ export class CrearPlanDialogo {
     const { opId, id } = this.intencion.para(JSON.stringify({ d: this.doctor.value, lineas }));
     this.enCurso.set(true);
     try {
-      this.ref.close(await this.servicio.crear(this.datos.pacienteId, { opId, id, doctorTratanteId: this.doctor.value, lineas }));
+      const plan = await this.servicio.crear(this.datos.pacienteId, { opId, id, doctorTratanteId: this.doctor.value, lineas });
+      this.intencion.concluir();
+      this.ref.close(plan);
     } catch (e) {
       if (leerError(e).codigo === 'OP_ID_EN_USO') this.intencion.concluir();
       this.existente.set(planActivoExistente(e));
@@ -343,7 +345,9 @@ export class AccionPlanDialogo {
     const l = this.datos.linea;
     this.enCurso.set(true);
     try {
-      this.ref.close(await this.ejecutar(p, l, opId, cuerpo));
+      const r = await this.ejecutar(p, l, opId, cuerpo);
+      this.intencion.concluir();
+      this.ref.close(r);
     } catch (e) {
       if (leerError(e).codigo === 'OP_ID_EN_USO') this.intencion.concluir();
       if (planDesactualizado(e)) {
