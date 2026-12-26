@@ -31,6 +31,16 @@ export class App {
   private readonly doc = inject(DOCUMENT);
   protected readonly ancho = toSignal(inject(BreakpointObserver).observe('(min-width: 768px)').pipe(map((r) => r.matches)), { initialValue: true });
 
+  /** El portal del paciente (`/portal/*`, `/p/*`) tiene su propia sesión y su propio encabezado: aquí no se muestra nada del personal. */
+  private readonly urlActual = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.doc.location?.pathname ?? '/' },
+  );
+  protected readonly esPortal = computed(() => /^\/(portal|p)(\/|\?|#|$)/.test(this.urlActual()));
+
   /** El menú aparece solo con sesión completa (sin códigos pendientes ni cambio de contraseña obligatorio). */
   protected readonly mostrarMenu = computed(() => {
     const u = this.auth.usuario();
