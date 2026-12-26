@@ -1,7 +1,9 @@
+import { isDevMode } from '@angular/core';
 import { diasEntre, instanteLocal, partesLocales } from '../../shared/util/fechas';
 import { parsearMonto, TEXTO_ERROR_MONTO } from '../../shared/util/moneda';
 import { MAX_PAGO_CENTAVOS } from './plan.util';
 import { MedioPago, Movimiento } from './plan.models';
+import { PermisosPlan } from './plan.util';
 
 export const MEDIOS_PAGO: { valor: MedioPago; texto: string }[] = [
   { valor: 'EFECTIVO', texto: 'Efectivo' },
@@ -86,3 +88,74 @@ export function validarComprobante(archivo: Pick<File, 'type' | 'size'>): string
   if (archivo.size === 0) return 'El archivo está vacío.';
   return '';
 }
+
+/** Acciones disponibles en la fila de un pago o abono (comodidad de interfaz; el API revalida el rol y el estado). */
+export interface AccionesPago {
+  /** Id del pago; `null` si la fila no es un pago o el API no lo entregó (no hay nada que hacer). */
+  pagoId: string | null;
+  ver: boolean;
+  adjuntar: boolean;
+  reemplazar: boolean;
+  anular: boolean;
+}
+
+export const SIN_ACCIONES_PAGO: AccionesPago = { pagoId: null, ver: false, adjuntar: false, reemplazar: false, anular: false };
+
+/**
+ * - «Ver comprobante»: solo si tiene (también en pagos anulados: es evidencia).
+ * - «Adjuntar»: pago vigente sin comprobante (todo el personal). «Reemplazar»: vigente con comprobante, solo DOCTOR y ENCARGADA.
+ * - «Anular»: pago vigente con `pagoVersion`, solo DOCTOR y ENCARGADA.
+ * Las filas CARGO nunca traen `pagoId`.
+ */
+export function accionesPago(m: Pick<Movimiento, 'tipo' | 'estado' | 'pagoId' | 'pagoVersion' | 'tieneComprobante' | 'comprobanteArchivoId'>, permisos: PermisosPlan): AccionesPago {
+  if (m.tipo === 'CARGO' || !m.pagoId) return SIN_ACCIONES_PAGO;
+  const vigente = !movimientoAnulado(m);
+  const tiene = !!m.tieneComprobante;
+  return {
+    pagoId: m.pagoId,
+    ver: tiene && !!m.comprobanteArchivoId,
+    adjuntar: vigente && !tiene,
+    reemplazar: vigente && tiene && permisos.reemplazarComprobante,
+    anular: vigente && m.pagoVersion !== undefined && permisos.anularPago,
+  };
+}
+
+export const hayAccionesPago = (a: AccionesPago): boolean => a.ver || a.adjuntar || a.reemplazar || a.anular;
+
+/**
+ * Clave estable de una fila para `track`: el id del pago; los cargos no traen id, así que se usa su contenido
+ * (fecha + tipo) más un contador para los idénticos. No depende del orden de llegada de otras filas distintas.
+ */
+export function clavesMovimientos(movimientos: Pick<Movimiento, 'fecha' | 'tipo' | 'cargoTipo' | 'pagoId'>[]): string[] {
+  const vistos = new Map<string, number>();
+  return movimientos.map((m) => {
+    if (m.pagoId) return `pago:${m.pagoId}`;
+    const base = `${m.tipo}:${m.cargoTipo ?? ''}:${m.fecha}`;
+    const n = vistos.get(base) ?? 0;
+    vistos.set(base, n + 1);
+    return `${base}:${n}`;
+  });
+}
+
+/**
+ * Solo se abre un enlace de comprobante `https`; `http` únicamente en localhost y solo fuera de producción
+ * (`permitirLocal`, por defecto `isDevMode()`: en el build de producción nunca).
+ */
+export function urlComprobanteSegura(texto: unknown, permitirLocal: boolean = isDevMode()): string | null {
+  if (typeof texto !== 'string') return null;
+  try {
+    const u = new URL(texto);
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    return u.protocol === 'https:' || (permitirLocal && u.protocol === 'http:' && local) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Texto del 403 de cada acción por fila (el API revalida el rol). */
+export const ACCESO_CUENTA = {
+  ver: 'Tu rol no permite ver este comprobante.',
+  adjuntar: 'Tu rol no permite adjuntar comprobantes.',
+  reemplazar: 'Solo el doctor o la encargada pueden reemplazar un comprobante.',
+  anular: 'Solo el doctor o la encargada pueden anular pagos.',
+} as const;

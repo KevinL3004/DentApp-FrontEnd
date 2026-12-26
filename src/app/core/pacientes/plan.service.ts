@@ -1,12 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { EntradaCatalogo } from '../agenda/agenda.models';
-import { AgendaService } from '../agenda/agenda.service';
 import { obtenerDispositivoId } from '../auth/dispositivo';
 import { AppConfigService } from '../config/app-config.service';
 import { Api } from '../http/api';
-import { CambiosLinea, DoctorOpcion, LineaEntrada, MedioAceptacion, Plan } from './plan.models';
+import { CambiosLinea, LineaEntrada, MedioAceptacion, OpcionesPlan, Plan } from './plan.models';
+
+/** `%PDF` */
+const FIRMA_PDF = [0x25, 0x50, 0x44, 0x46];
 
 /**
  * Plan de tratamiento (contrato `docs/api/lanzamiento.md` §5; DTO reales de la rama `feat/b2-plan`).
@@ -18,7 +19,6 @@ export class PlanService {
   private readonly api = inject(Api);
   private readonly http = inject(HttpClient);
   private readonly config = inject(AppConfigService);
-  private readonly agenda = inject(AgendaService);
   private readonly cab = () => ({ 'X-Dispositivo-Id': obtenerDispositivoId() });
 
   private post<T>(ruta: string, cuerpo: object): Promise<T> {
@@ -73,24 +73,21 @@ export class PlanService {
 
   /**
    * PDF del plan como blob (el API lo genera al vuelo, `no-store`). Solo se acepta lo que el API declara como
-   * `application/pdf`; cualquier otro tipo se rechaza antes de ofrecerlo para descargar. Nada se guarda en disco ni storage.
+   * `application/pdf` Y empieza con la firma `%PDF`; cualquier otro contenido se rechaza antes de ofrecerlo para
+   * descargar. Nada se guarda en disco ni storage.
    */
   async pdf(planId: string): Promise<Blob> {
     const base = this.config.apiUrl();
     if (!base) throw new Error('API no configurada');
     const blob = await firstValueFrom(this.http.get(`${base}/planes/${planId}/pdf`, { responseType: 'blob' }));
     if (blob.type !== 'application/pdf') throw new Error('Tipo de archivo no permitido');
+    const firma = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    if (!FIRMA_PDF.every((b, i) => firma[i] === b)) throw new Error('Tipo de archivo no permitido');
     return blob;
   }
 
-  /** Motivos de rechazo (catálogo `MOTIVO_RECHAZO_PLAN`; el API solo lo entrega a DOCTOR y ENCARGADA). */
-  motivosRechazo(): Promise<EntradaCatalogo[]> {
-    return firstValueFrom(this.api.get<EntradaCatalogo[]>('/agenda/catalogos/MOTIVO_RECHAZO_PLAN')).then((l) => l.filter((m) => m.activo));
-  }
-
-  /** Doctores activos (de la configuración de la agenda; solo DOCTOR y ENCARGADA la pueden leer). */
-  async doctores(): Promise<DoctorOpcion[]> {
-    const c = await this.agenda.configuracion();
-    return c.doctores.filter((d) => d.activo).map((d) => ({ id: d.id, nombre: d.nombre }));
+  /** Doctores activos y motivos de rechazo activos (`GET /planes/opciones`, todo el personal, también la ASISTENTE). */
+  opciones(): Promise<OpcionesPlan> {
+    return firstValueFrom(this.api.get<OpcionesPlan>('/planes/opciones'));
   }
 }

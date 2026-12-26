@@ -1,7 +1,6 @@
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AgendaService } from '../agenda/agenda.service';
 import { AppConfigService } from '../config/app-config.service';
 import { CuentaService } from './cuenta.service';
 import { PlanService } from './plan.service';
@@ -13,12 +12,11 @@ const OP = '11111111-1111-4111-8111-111111111111';
 
 describe('servicios de plan, catálogo y cuenta', () => {
   let http: HttpTestingController;
-  const agenda = { configuracion: vi.fn() };
 
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AppConfigService, useValue: { apiUrl: () => API } }, { provide: AgendaService, useValue: agenda }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AppConfigService, useValue: { apiUrl: () => API } }],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -91,13 +89,21 @@ describe('servicios de plan, catálogo y cuenta', () => {
     await expect(malo).rejects.toThrow('Tipo de archivo no permitido');
   });
 
-  it('motivos de rechazo: solo los activos; doctores: solo los activos de la configuración', async () => {
+  it('el PDF también debe empezar con la firma %PDF aunque el tipo diga application/pdf', async () => {
     const s = TestBed.inject(PlanService);
-    const m = s.motivosRechazo();
-    await responder(es('GET', '/agenda/catalogos/MOTIVO_RECHAZO_PLAN'), [{ id: 'a', activo: true }, { id: 'b', activo: false }]);
-    expect((await m).map((x) => x.id)).toEqual(['a']);
-    agenda.configuracion.mockResolvedValue({ doctores: [{ id: 'd1', nombre: 'Dr. A', activo: true }, { id: 'd2', nombre: 'Dr. B', activo: false }] });
-    expect(await s.doctores()).toEqual([{ id: 'd1', nombre: 'Dr. A' }]);
+    const falso = s.pdf('p1');
+    await responder(es('GET', '/planes/p1/pdf'), new Blob(['<html>no soy un pdf</html>'], { type: 'application/pdf' }));
+    await expect(falso).rejects.toThrow('Tipo de archivo no permitido');
+    const vacio = s.pdf('p1');
+    await responder(es('GET', '/planes/p1/pdf'), new Blob([], { type: 'application/pdf' }));
+    await expect(vacio).rejects.toThrow('Tipo de archivo no permitido');
+  });
+
+  it('opciones: GET /planes/opciones (doctores y motivos de rechazo), sin pasar por la configuración de la agenda', async () => {
+    const s = TestBed.inject(PlanService);
+    const o = s.opciones();
+    await responder(es('GET', '/planes/opciones'), { doctores: [{ id: 'd1', nombre: 'Dr. A' }], motivosRechazo: [{ id: 'm1', nombre: 'Otro', pideTexto: true }] });
+    expect(await o).toEqual({ doctores: [{ id: 'd1', nombre: 'Dr. A' }], motivosRechazo: [{ id: 'm1', nombre: 'Otro', pideTexto: true }] });
   });
 
   it('catálogo: listar con filtros, crear y editar con versionEsperada', async () => {
@@ -113,6 +119,18 @@ describe('servicios de plan, catálogo y cuenta', () => {
     const r2 = await responder(es('PATCH', '/tratamientos/t1'), {});
     await e;
     expect(r2.request.body).toEqual({ versionEsperada: 3, activo: false });
+  });
+
+  it('cuenta: URL del comprobante y anular pago (opId, versionEsperada y dispositivo)', async () => {
+    const s = TestBed.inject(CuentaService);
+    const u = s.urlArchivo('a1');
+    await responder(es('GET', '/archivos/a1/url'), { url: 'https://r2.test/x', expiraEn: '2027-01-01T00:00:00Z' });
+    expect((await u).url).toBe('https://r2.test/x');
+    const a = s.anularPago('pg1', OP, 3, 'Error de captura');
+    const r = await responder(es('POST', '/pagos/pg1/anular'), {});
+    await a;
+    expect(r.request.body).toEqual({ opId: OP, versionEsperada: 3, motivo: 'Error de captura' });
+    expect(r.request.headers.get('X-Dispositivo-Id')).toBeTruthy();
   });
 
   it('cuenta: estado, abono (con y sin referencia) y comprobante multipart', async () => {

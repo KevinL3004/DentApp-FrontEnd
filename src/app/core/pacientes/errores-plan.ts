@@ -37,6 +37,7 @@ const POR_CODIGO: Record<string, string> = {
   SIN_CAMBIOS: 'No hay nada que cambiar.',
   REFERENCIA_REQUERIDA: 'Escribe la referencia o boleta del pago.',
   FECHA_PAGO_INVALIDA: 'La fecha del pago no es válida: no puede ser futura ni de hace más de 60 días.',
+  PAGO_YA_ANULADO: 'Ese pago ya estaba anulado. Actualizamos la pantalla.',
   ARCHIVO_TIPO_NO_PERMITIDO: 'Usa una imagen JPG o PNG.',
   ARCHIVO_MUY_GRANDE: 'La imagen supera 5 MB.',
 };
@@ -60,6 +61,12 @@ export function planDesactualizado(e: unknown): boolean {
   return ['VERSION_DESACTUALIZADA', 'TRANSICION_INVALIDA', 'PLAN_NO_ACEPTADO', 'PLAN_NO_EDITABLE', 'LINEA_NO_EDITABLE', 'LINEA_NO_PENDIENTE'].includes(r.codigo ?? '');
 }
 
+/** Errores que obligan a recargar la cuenta (el pago cambió o ya estaba anulado). */
+export function pagoDesactualizado(e: unknown): boolean {
+  const r = leerError(e);
+  return r.status === 409 && (r.codigo === 'VERSION_DESACTUALIZADA' || r.codigo === 'PAGO_YA_ANULADO');
+}
+
 /** `planId` del 409 `PLAN_ACTIVO_EXISTE` (para «Abrir ese plan»); solo si es un UUID. */
 export function planActivoExistente(e: unknown): string | null {
   const r = leerError(e);
@@ -81,10 +88,11 @@ export function mensajeErrorPlan(e: unknown, ctx: ContextoPlan = {}): string {
   return mensajeErrorExpediente(e, { acceso: ctx.acceso });
 }
 
-/** Cuenta y comprobantes: el 403 por reemplazo de comprobante tiene su propio texto. */
+/** Cuenta y comprobantes: el 403 depende de la acción (`ctx.acceso`); por defecto, el del reemplazo de comprobante. */
 export function mensajeErrorCuenta(e: unknown, ctx: ContextoPlan = {}): string {
   const r = leerError(e);
-  if (r.status === 403 && r.codigo === 'ACCION_NO_PERMITIDA') return 'Solo el doctor o la encargada pueden reemplazar un comprobante.';
+  // Sin contexto, el 403 de la cuenta es el del reemplazo de comprobante; cada acción pasa su propio texto en `acceso`.
+  if (r.status === 403 && r.codigo === 'ACCION_NO_PERMITIDA') return ctx.acceso ?? 'Solo el doctor o la encargada pueden reemplazar un comprobante.';
   if (r.status === 404) return ctx.noEncontrado ?? 'No encontramos el pago o el paciente. Puede que ya no esté disponible.';
   if (r.status === 409 && r.codigo === 'TRANSICION_INVALIDA') return 'El pago está anulado y no admite comprobante.';
   if (r.status === 422 && r.codigo === 'MONTO_INVALIDO') return 'Ingresa un monto mayor que cero y hasta Q 20,000.00.';

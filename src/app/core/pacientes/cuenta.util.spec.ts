@@ -1,4 +1,5 @@
-import { conceptoMovimiento, instantePago, restaAlSaldo, textoEstadoMovimiento, validarAbono, validarComprobante } from './cuenta.util';
+import { accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, instantePago, restaAlSaldo, textoEstadoMovimiento, urlComprobanteSegura, validarAbono, validarComprobante } from './cuenta.util';
+import { permisosPlan } from './plan.util';
 
 const ok = { monto: '100.00', fecha: '2026-12-24', medio: 'EFECTIVO' as const, referencia: '' };
 
@@ -57,5 +58,77 @@ describe('validarComprobante', () => {
     expect(validarComprobante({ type: 'application/pdf', size: 100 })).toBe('Usa una imagen JPG o PNG.');
     expect(validarComprobante({ type: 'image/jpeg', size: 5 * 1024 * 1024 + 1 })).toBe('La imagen supera 5 MB.');
     expect(validarComprobante({ type: 'image/jpeg', size: 0 })).toBeTruthy();
+  });
+});
+
+describe('accionesPago (por rol y estado de la fila)', () => {
+  const sinComprobante = { tipo: 'ABONO' as const, estado: 'VIGENTE', pagoId: 'pg1', pagoVersion: 3, tieneComprobante: false };
+  const conComprobante = { ...sinComprobante, tieneComprobante: true, comprobanteArchivoId: 'a1' };
+  const anulado = { ...conComprobante, estado: 'ANULADO' };
+
+  it('ASISTENTE: adjunta si no hay comprobante, ve el que existe, pero no reemplaza ni anula', () => {
+    const p = permisosPlan('ASISTENTE');
+    expect(accionesPago(sinComprobante, p)).toEqual({ pagoId: 'pg1', ver: false, adjuntar: true, reemplazar: false, anular: false });
+    expect(accionesPago(conComprobante, p)).toEqual({ pagoId: 'pg1', ver: true, adjuntar: false, reemplazar: false, anular: false });
+  });
+
+  it('DOCTOR y ENCARGADA: adjuntan, reemplazan y anulan', () => {
+    for (const rol of ['DOCTOR', 'ASISTENTE_ENCARGADA'] as const) {
+      const p = permisosPlan(rol);
+      expect(accionesPago(sinComprobante, p)).toEqual({ pagoId: 'pg1', ver: false, adjuntar: true, reemplazar: false, anular: true });
+      expect(accionesPago(conComprobante, p)).toEqual({ pagoId: 'pg1', ver: true, adjuntar: false, reemplazar: true, anular: true });
+    }
+  });
+
+  it('un pago anulado solo permite ver el comprobante (evidencia): no adjunta, reemplaza ni anula', () => {
+    expect(accionesPago(anulado, permisosPlan('DOCTOR'))).toEqual({ pagoId: 'pg1', ver: true, adjuntar: false, reemplazar: false, anular: false });
+    expect(accionesPago({ ...sinComprobante, estado: 'ANULADO' }, permisosPlan('DOCTOR'))).toMatchObject({ adjuntar: false, anular: false });
+  });
+
+  it('las filas de cargo o sin pagoId no tienen acciones; sin pagoVersion no se anula; sin id de archivo no se ve', () => {
+    const p = permisosPlan('DOCTOR');
+    expect(hayAccionesPago(accionesPago({ tipo: 'CARGO', estado: 'PENDIENTE' }, p))).toBe(false);
+    expect(hayAccionesPago(accionesPago({ tipo: 'PAGO', estado: 'VIGENTE' }, p))).toBe(false);
+    expect(accionesPago({ ...sinComprobante, pagoVersion: undefined }, p).anular).toBe(false);
+    expect(accionesPago({ ...sinComprobante, tieneComprobante: true }, p).ver).toBe(false);
+  });
+
+  it('sin rol no hay acciones de escritura', () => {
+    expect(accionesPago(sinComprobante, permisosPlan(undefined))).toMatchObject({ reemplazar: false, anular: false });
+  });
+});
+
+describe('clavesMovimientos (track estable)', () => {
+  it('los pagos usan su id; los cargos, su contenido más un contador para los idénticos', () => {
+    const c = { fecha: '2027-01-05T15:00:00.000Z', tipo: 'CARGO' as const, cargoTipo: 'TRATAMIENTO' };
+    const claves = clavesMovimientos([c, c, { ...c, tipo: 'PAGO', pagoId: 'pg1' }]);
+    expect(claves[0]).not.toBe(claves[1]);
+    expect(claves[2]).toBe('pago:pg1');
+    expect(new Set(claves).size).toBe(3);
+  });
+  it('no cambia si se agrega otra fila distinta antes', () => {
+    const c = { fecha: '2027-01-05T15:00:00.000Z', tipo: 'CARGO' as const, cargoTipo: 'TRATAMIENTO' };
+    const otro = { fecha: '2027-01-01T15:00:00.000Z', tipo: 'CARGO' as const, cargoTipo: 'ANTICIPO' };
+    expect(clavesMovimientos([otro, c])[1]).toBe(clavesMovimientos([c])[0]);
+  });
+});
+
+describe('urlComprobanteSegura', () => {
+  it('solo https (o http en localhost)', () => {
+    expect(urlComprobanteSegura('https://r2.test/x?firma=1')).toBe('https://r2.test/x?firma=1');
+    expect(urlComprobanteSegura('http://localhost:9000/x')).toBe('http://localhost:9000/x');
+    expect(urlComprobanteSegura('http://r2.test/x')).toBeNull();
+    expect(urlComprobanteSegura('javascript:alert(1)')).toBeNull();
+    expect(urlComprobanteSegura('data:text/html,hola')).toBeNull();
+    expect(urlComprobanteSegura('no es url')).toBeNull();
+    expect(urlComprobanteSegura(undefined)).toBeNull();
+  });
+  it('en producción (permitirLocal = false) http://localhost tampoco se abre, https sí', () => {
+    expect(urlComprobanteSegura('http://localhost:9000/x', false)).toBeNull();
+    expect(urlComprobanteSegura('http://127.0.0.1/x', false)).toBeNull();
+    expect(urlComprobanteSegura('https://almacen.test/x', false)).toBe('https://almacen.test/x');
+  });
+  it('por defecto sigue isDevMode(): las pruebas corren en modo desarrollo', () => {
+    expect(urlComprobanteSegura('http://localhost:9000/x')).toBe('http://localhost:9000/x');
   });
 });
