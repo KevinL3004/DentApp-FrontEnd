@@ -69,8 +69,9 @@ describe('portal.util · citas', () => {
   });
   it('próximas (la más cercana primero) y anteriores (la más reciente primero)', () => {
     const lista = [futura, cita('c', '2026-12-28T15:00:00Z', 'CONFIRMADA'), pasada, cita('x', '2026-12-29T15:00:00Z', 'CANCELADA'), cita('a', '2026-12-10T15:00:00Z', 'ATENDIDA')];
-    expect(proximas(lista, AHORA).map((c) => c.id)).toEqual(['c', 'f']);
-    expect(anteriores(lista, AHORA).map((c) => c.id)).toEqual(['x', 'p', 'a']);
+    // La apartada pasada sin resolver («Pendiente de confirmar por la clínica») va en Próximas, la más antigua primero.
+    expect(proximas(lista, AHORA).map((c) => c.id)).toEqual(['p', 'c', 'f']);
+    expect(anteriores(lista, AHORA).map((c) => c.id)).toEqual(['x', 'a']);
   });
   it('motivo de rechazo solo de la lista cerrada', () => {
     expect(textoMotivoRechazo('ILEGIBLE')).toBe('ilegible');

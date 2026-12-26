@@ -141,6 +141,8 @@ export class PortalComprobante {
   protected readonly referencia = new FormControl('', { nonNullable: true });
 
   private archivoElegido: File | null = null;
+  private turnoArchivo = 0;
+  protected readonly validando = signal(false);
   protected readonly previa = signal<string | null>(null);
   protected readonly errorArchivo = signal('');
   protected readonly sobre = signal(false);
@@ -184,16 +186,30 @@ export class PortalComprobante {
     if (f && !this.enCurso()) void this.aceptar(f);
   }
 
-  /** La validación de cliente (tipo, tamaño y firma) es ayuda: el servidor decide. */
+  /**
+   * La validación de cliente (tipo, tamaño y firma) es ayuda: el servidor decide. Con un contador de turno, si el paciente elige
+   * dos fotos seguidas solo cuenta la última: el archivo que se envía es siempre el de la vista previa.
+   */
   private async aceptar(f: File): Promise<void> {
-    const problema = await validarArchivoComprobante(f);
-    this.errorArchivo.set(problema);
-    if (problema) return;
-    this.archivoElegido = f;
+    const turno = ++this.turnoArchivo;
+    this.validando.set(true);
     try {
-      this.previa.set(await vistaPrevia(f));
-    } catch {
+      const problema = await validarArchivoComprobante(f);
+      if (turno !== this.turnoArchivo) return;
+      this.errorArchivo.set(problema);
+      if (problema) return;
+      this.archivoElegido = f;
       this.previa.set(null);
+      let url: string | null = null;
+      try {
+        url = await vistaPrevia(f);
+      } catch {
+        url = null;
+      }
+      if (turno !== this.turnoArchivo) return;
+      this.previa.set(url);
+    } finally {
+      if (turno === this.turnoArchivo) this.validando.set(false);
     }
   }
 
@@ -205,7 +221,7 @@ export class PortalComprobante {
   }
 
   protected enviar(): void {
-    if (this.enCurso() || this.espera.restante() > 0 || !this.puede()) return;
+    if (this.enCurso() || this.validando() || this.espera.restante() > 0 || !this.puede()) return;
     const hoy = hoyGuatemala();
     const errores = validarAbono({ monto: this.monto.value, fecha: this.fechaPago.value, medio: this.medio.value, referencia: this.referencia.value }, hoy);
     // Sin efectivo, la referencia siempre es obligatoria (la valida `validarAbono` para todo medio ≠ EFECTIVO).

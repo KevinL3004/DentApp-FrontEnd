@@ -140,6 +140,9 @@ export class PortalApartar {
   private readonly servicio = inject(PortalService);
   private readonly snack = inject(MatSnackBar);
   private readonly intencion = new Intencion();
+  // Turnos: si el paciente cambia de clínica o reintenta, solo vale la última petición (las respuestas viejas se descartan).
+  private turnoInicio = 0;
+  private turnoEspacios = 0;
 
   protected readonly maxMotivo = MAX_MOTIVO;
   protected readonly fase = signal<Fase>('cargando');
@@ -188,16 +191,19 @@ export class PortalApartar {
   protected async iniciar(): Promise<void> {
     const e = this.sesion.enlaceId();
     if (!e) return;
+    const turno = ++this.turnoInicio;
     this.fase.set('cargando');
     this.paso.set(1);
     this.tramoElegido.set(null);
     this.diaElegido.set(null);
     try {
       const [config, doctores] = await Promise.all([this.servicio.configuracion(e), this.servicio.doctores(e)]);
+      if (turno !== this.turnoInicio) return;
       this.config.set(config);
       this.doctores.set(doctores);
       this.fase.set('pasos');
     } catch (err) {
+      if (turno !== this.turnoInicio) return;
       const s = esperaTras429(err);
       if (s) this.espera.iniciar(s);
       this.mensajeCarga.set(mensajePortal(err));
@@ -214,22 +220,25 @@ export class PortalApartar {
   protected async cargarEspacios(): Promise<void> {
     const e = this.sesion.enlaceId();
     if (!e) return;
+    const turno = ++this.turnoEspacios;
     this.cargandoEspacios.set(true);
     this.errorEspacios.set('');
     try {
       const { desde, hasta } = rangoApartar();
       const dias = (await this.servicio.espacios(e, desde, hasta, this.doctor.value || undefined)).filter((d) => d.tramos.length > 0);
+      if (turno !== this.turnoEspacios) return;
       this.dias.set(dias);
       const actual = this.diaElegido();
       this.diaElegido.set(dias.find((d) => d.fecha === actual)?.fecha ?? dias[0]?.fecha ?? null);
       const t = this.tramoElegido();
       if (t && !this.tramosDelDia().some((x) => x.inicio === t.inicio)) this.tramoElegido.set(null);
     } catch (err) {
+      if (turno !== this.turnoEspacios) return;
       const s = esperaTras429(err);
       if (s) this.espera.iniciar(s);
       this.errorEspacios.set(mensajePortal(err));
     } finally {
-      this.cargandoEspacios.set(false);
+      if (turno === this.turnoEspacios) this.cargandoEspacios.set(false);
     }
   }
 

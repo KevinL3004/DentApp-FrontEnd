@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PortalService } from '../../core/portal/portal.service';
 import { PortalSesionService } from '../../core/portal/portal-sesion.service';
-import { clic, errorPortal, esperar, sesionFalsa, texto } from '../../../testing/portal';
+import { errorPortal, esperar, sesionFalsa, texto } from '../../../testing/portal';
 import { PortalCitas } from './portal-citas';
 
 const dia = 86_400_000;
@@ -50,10 +50,8 @@ describe('PortalCitas', () => {
     expect(texto(fixture)).not.toContain('Subir comprobante');
   });
 
-  it('una apartada cuya hora ya pasó nunca se marca cancelada ni vencida: «Pendiente de confirmar por la clínica» y no se puede subir comprobante', async () => {
+  it('una apartada cuya hora ya pasó nunca se marca cancelada ni vencida: «Pendiente de confirmar por la clínica» y no se puede subir comprobante (aparece en «Próximas»)', async () => {
     await crear([cita('c1', -2, 'APARTADA_PAGO_PENDIENTE')]);
-    clic(fixture, 'Anteriores');
-    await esperar(fixture);
     expect(texto(fixture)).toContain('Pendiente de confirmar por la clínica');
     expect(texto(fixture)).toContain('Tu cita sigue apartada. La clínica te contactará.');
     expect(texto(fixture)).not.toMatch(/Cancelada|vencid/i);

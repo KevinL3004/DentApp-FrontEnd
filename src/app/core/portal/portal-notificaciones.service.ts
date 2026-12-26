@@ -11,6 +11,7 @@ import { NotificacionPortal, TipoNotificacion } from './portal.models';
 @Injectable({ providedIn: 'root' })
 export class PortalNotificacionesService {
   private readonly api = inject(Api);
+  private generacion = 0;
 
   private readonly _lista = signal<NotificacionPortal[]>([]);
   readonly lista = this._lista.asReadonly();
@@ -22,7 +23,9 @@ export class PortalNotificacionesService {
 
   /** Recarga la lista (la insignia del encabezado y la pantalla de avisos la comparten). Lanza si falla; el sondeo lo silencia. */
   async refrescar(): Promise<void> {
-    this._lista.set(await this.listar());
+    const mia = this.generacion;
+    const lista = await this.listar();
+    if (mia === this.generacion) this._lista.set(lista); // una respuesta posterior al cierre de sesión se descarta
   }
 
   marcarLeidas(ids: string[]): Promise<void> {
@@ -38,6 +41,7 @@ export class PortalNotificacionesService {
 
   /** Se llama al cerrar sesión o cambiar de cuenta: nada de la sesión anterior queda en memoria. */
   limpiar(): void {
+    this.generacion++;
     this._lista.set([]);
   }
 }

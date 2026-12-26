@@ -105,10 +105,13 @@ const MOTIVO: Record<string, string> = {
 /** Solo la categoría del catálogo (nunca texto libre interno). */
 export const textoMotivoRechazo = (m: MotivoRechazoComprobante | string | undefined): string => MOTIVO[m ?? ''] ?? MOTIVO['OTRO'];
 
-/** Citas próximas (aún no terminaron, no canceladas ni atendidas), la más cercana primero. */
+/**
+ * Citas próximas: las que aún no terminaron (no canceladas ni atendidas), más las apartadas cuya hora ya pasó sin que la clínica
+ * las resolviera («Pendiente de confirmar por la clínica», decisión del CTO). La más antigua primero.
+ */
 export function proximas(citas: CitaPortal[], ahora = Date.now()): CitaPortal[] {
   return citas
-    .filter((c) => c.estadoPortal !== 'CANCELADA' && c.estadoPortal !== 'ATENDIDA' && c.estadoPortal !== 'NO_ASISTIO' && new Date(c.fin).getTime() >= ahora)
+    .filter((c) => citaPasadaSinResolver(c, ahora) || (c.estadoPortal !== 'CANCELADA' && c.estadoPortal !== 'ATENDIDA' && c.estadoPortal !== 'NO_ASISTIO' && new Date(c.fin).getTime() >= ahora))
     .sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime());
 }
 

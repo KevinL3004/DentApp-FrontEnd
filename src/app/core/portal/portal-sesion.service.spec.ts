@@ -4,11 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AppConfigService } from '../config/app-config.service';
 import { CuentaPortal } from './portal.models';
-import { PortalSesionService } from './portal-sesion.service';
+import { PortalNotificacionesService } from './portal-notificaciones.service';
+import { PortalSesionService, cuentaDeToken } from './portal-sesion.service';
 
 const API = 'http://localhost:3001/api/v1';
 const enlace = (id: string, extra: object = {}) => ({ enlaceId: id, clinica: { nombre: 'Clínica', telefono: '+50222223333' }, relacion: 'TITULAR', paciente: { nombres: 'Ana' }, suspendido: false, ...extra });
 const cuenta = (enlaces: object[]): CuentaPortal => ({ nombres: 'Ana', apellidos: 'Pérez', celular: '+50255551234', correo: null, enlaces, solicitudes: [] }) as unknown as CuentaPortal;
+const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const jwt = (sub: string | null) => `${b64({ alg: 'HS256' })}.${b64(sub ? { sub, sid: 's' } : { sid: 's' })}.firma`;
 const flush = () => new Promise((r) => setTimeout(r));
 
 describe('PortalSesionService', () => {
@@ -166,5 +169,47 @@ describe('PortalSesionService', () => {
     expect(sesion.debeCambiarPassword()).toBe(true);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/portal/cambiar-password']);
+  });
+
+  describe('mensajes entre pestañas', () => {
+    const recibir = (m: unknown) => (sesion as unknown as { alRecibir(d: unknown): void }).alRecibir(m);
+    async function entrar(sub: string) {
+      const p = sesion.login('x', 'y');
+      http.expectOne(`${API}/portal/auth/login`).flush({ accessToken: jwt(sub), debeCambiarPassword: true });
+      await p;
+    }
+
+    it('cuentaDeToken lee el sub y devuelve null si no es un JWT', () => {
+      expect(cuentaDeToken(jwt('cuenta-1'))).toBe('cuenta-1');
+      expect(cuentaDeToken(jwt(null))).toBeNull();
+      expect(cuentaDeToken('PT1')).toBeNull();
+      expect(cuentaDeToken(null)).toBeNull();
+    });
+
+    it('el token renovado de la misma cuenta se adopta', async () => {
+      await entrar('cuenta-1');
+      const nuevo = jwt('cuenta-1') + 'x';
+      recibir({ tipo: 'sesion', accessToken: nuevo, sub: 'cuenta-1' });
+      expect(sesion.accessToken()).toBe(nuevo);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([["otra cuenta", "cuenta-2"], ["sin sub", undefined]])('un token de %s limpia la sesión local, los avisos y vuelve a entrar', async (_n, sub) => {
+      await entrar('cuenta-1');
+      const limpiarAvisos = vi.spyOn(TestBed.inject(PortalNotificacionesService), 'limpiar');
+      recibir({ tipo: 'sesion', accessToken: jwt('cuenta-2'), sub });
+      expect(sesion.autenticado()).toBe(false);
+      expect(sesion.accessToken()).toBeNull();
+      expect(sesion.cuenta()).toBeNull();
+      expect(limpiarAvisos).toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/portal/entrar']);
+      expect(sesion.consumirAviso()).toContain('otra cuenta');
+    });
+
+    it('sin sesión en esta pestaña el mensaje se ignora', () => {
+      recibir({ tipo: 'sesion', accessToken: jwt('cuenta-2'), sub: 'cuenta-2' });
+      expect(sesion.autenticado()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 });

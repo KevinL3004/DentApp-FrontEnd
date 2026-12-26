@@ -44,6 +44,9 @@ describe('PortalComprobante', () => {
     Object.defineProperty(entrada, 'files', { value: [f], configurable: true });
     entrada.dispatchEvent(new Event('change'));
     await esperar(fixture);
+    // La lectura del archivo es asíncrona: se espera a que termine la validación antes de seguir.
+    await vi.waitFor(() => expect((fixture.componentInstance as unknown as { validando(): boolean }).validando()).toBe(false));
+    fixture.detectChanges();
   }
   const ponerReferencia = () => escribir(fixture, 2, 'B-123');
   const boton = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('button')].find((b) => /Enviar/.test(b.textContent ?? ''))!;

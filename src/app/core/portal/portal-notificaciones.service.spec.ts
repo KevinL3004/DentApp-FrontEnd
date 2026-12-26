@@ -56,4 +56,13 @@ describe('PortalNotificacionesService (B5, con respuestas simuladas)', () => {
     expect(textoNotificacion('CITA_CONFIRMADA')).toBe('Tu cita fue confirmada.');
     expect(textoNotificacion('TIPO_NUEVO')).toBe('Tienes un aviso nuevo.');
   });
+
+  it('una respuesta que llega después de limpiar (cierre de sesión) no vuelve a llenar la lista', async () => {
+    const p = s.refrescar();
+    s.limpiar();
+    http.expectOne(`${API}/portal/notificaciones`).flush([{ id: 'n1', tipo: 'CITA_CONFIRMADA', creadoEn: '2026-12-25T10:00:00Z', leidaEn: null }]);
+    await p;
+    expect(s.lista()).toEqual([]);
+    expect(s.noLeidas()).toBe(0);
+  });
 });

@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { obtenerDispositivoId } from '../auth/dispositivo';
 import { Api } from '../http/api';
 import { leerError } from '../http/api-error';
+import { PortalNotificacionesService } from './portal-notificaciones.service';
 import { CuentaPortal, EnlacePortal, RespuestaSesionPortal } from './portal.models';
 
 export type EstadoInicioPortal = 'ok' | 'sin-sesion' | 'error';
@@ -13,7 +14,22 @@ export const AVISO_PORTAL_EXPIRADA = 'Tu sesión terminó por inactividad o por 
 const AVISO_OTRA_PESTANA = 'Cerraste sesión en otra pestaña.';
 const AVISO_SALIDA_FALLIDA = 'No se pudo cerrar la sesión en el servidor. Vuelve a intentarlo o cierra el navegador.';
 
-type Mensaje = { tipo: 'sesion'; accessToken: string } | { tipo: 'salida'; motivo: 'logout' | 'expirada' } | { tipo: 'actividad' };
+/** `sub` del access token (id de la cuenta): sirve para detectar que otra pestaña entró con otra cuenta. No es un secreto. */
+export function cuentaDeToken(token: string | null): string | null {
+  try {
+    const carga = token?.split('.')[1];
+    if (!carga) return null;
+    const json = atob(carga.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(carga.length / 4) * 4, '='));
+    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
+    return typeof sub === 'string' && sub ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+const AVISO_OTRA_CUENTA = 'En otra pestaña se entró con otra cuenta. Entra de nuevo.';
+
+type Mensaje = { tipo: 'sesion'; accessToken: string; sub: string | null } | { tipo: 'salida'; motivo: 'logout' | 'expirada' } | { tipo: 'actividad' };
 
 /**
  * Sesión del paciente. Es independiente de la del personal: otro `AuthService`, otra cookie (`dentapp_prt`, HttpOnly) y otro
@@ -24,6 +40,7 @@ type Mensaje = { tipo: 'sesion'; accessToken: string } | { tipo: 'salida'; motiv
 export class PortalSesionService {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
+  private readonly avisos = inject(PortalNotificacionesService);
 
   private readonly _token = signal<string | null>(null);
   private readonly _cuenta = signal<CuentaPortal | null>(null);
@@ -133,7 +150,7 @@ export class PortalSesionService {
       this._debeCambiar.set(r.debeCambiarPassword);
       this.intentoCompleto = true;
       this.ultimaLlamadaMs = Date.now();
-      this.difundir({ tipo: 'sesion', accessToken: r.accessToken });
+      this.difundir({ tipo: 'sesion', accessToken: r.accessToken, sub: cuentaDeToken(r.accessToken) });
       return 'ok';
     } catch (e) {
       return leerError(e).status === 401 ? 'invalida' : 'error';
@@ -166,7 +183,7 @@ export class PortalSesionService {
     this.intentoCompleto = true;
     this._aviso.set(null);
     this.ultimaLlamadaMs = Date.now();
-    this.difundir({ tipo: 'sesion', accessToken: r.accessToken });
+    this.difundir({ tipo: 'sesion', accessToken: r.accessToken, sub: cuentaDeToken(r.accessToken) });
     if (!r.debeCambiarPassword) await this.cargarCuenta();
   }
 
@@ -278,6 +295,7 @@ export class PortalSesionService {
     this._cuenta.set(null);
     this._debeCambiar.set(false);
     this._enlaceElegido.set(null);
+    this.avisos.limpiar(); // nada de la sesión anterior (ni una respuesta tardía) queda en memoria
   }
 
   private difundir(m: Mensaje): void {
@@ -292,7 +310,16 @@ export class PortalSesionService {
     const m = dato as Partial<Mensaje> | null;
     if (!m || typeof m !== 'object') return;
     if (m.tipo === 'sesion' && typeof m.accessToken === 'string') {
-      if (this._token()) this._token.set(m.accessToken);
+      const actual = this._token();
+      if (!actual) return;
+      // Solo se adopta el token de la misma cuenta; si no coincide (o no se puede comprobar) se cierra lo local.
+      const sub = typeof m.sub === 'string' ? m.sub : null;
+      if (sub && sub === cuentaDeToken(actual)) this._token.set(m.accessToken);
+      else {
+        this.limpiar();
+        this._aviso.set(AVISO_OTRA_CUENTA);
+        void this.router.navigate(['/portal/entrar']);
+      }
     } else if (m.tipo === 'actividad') {
       if (this._token()) this._actividadRemota.update((n) => n + 1);
     } else if (m.tipo === 'salida' && this._token()) {
