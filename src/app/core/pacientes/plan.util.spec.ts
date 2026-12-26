@@ -19,8 +19,19 @@ describe('permisosPlan', () => {
     expect(p.personal).toBe(true);
     expect([p.cambiarPrecios, p.corregir, p.reactivar, p.administrarCatalogo, p.verMotivos, p.verRetenido, p.reemplazarComprobante]).toEqual(Array(7).fill(false));
   });
+  it('los tres roles crean y rechazan planes (GET /planes/opciones sirve a todo el personal); solo los gestores anulan pagos', () => {
+    for (const rol of ['DOCTOR', 'ASISTENTE_ENCARGADA', 'ASISTENTE'] as const) {
+      const p = permisosPlan(rol);
+      expect([p.crearPlan, p.rechazar]).toEqual([true, true]);
+    }
+    expect(permisosPlan('DOCTOR').anularPago).toBe(true);
+    expect(permisosPlan('ASISTENTE_ENCARGADA').anularPago).toBe(true);
+    expect(permisosPlan('ASISTENTE').anularPago).toBe(false);
+  });
   it('sin rol no hay permisos', () => {
     expect(permisosPlan(undefined).personal).toBe(false);
+    expect(permisosPlan(undefined).crearPlan).toBe(false);
+    expect(permisosPlan(undefined).rechazar).toBe(false);
   });
 });
 

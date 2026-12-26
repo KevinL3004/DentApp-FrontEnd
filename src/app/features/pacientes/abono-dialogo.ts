@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -7,7 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Intencion } from '../../core/agenda/intencion';
 import { leerError } from '../../core/http/api-error';
 import { CuentaService } from '../../core/pacientes/cuenta.service';
-import { BorradorAbono, ErroresAbono, MAX_REFERENCIA, MEDIOS_PAGO, hoyGuatemala, instantePago, validarAbono, validarComprobante } from '../../core/pacientes/cuenta.util';
+import { ACCESO_CUENTA, BorradorAbono, ErroresAbono, MAX_REFERENCIA, MEDIOS_PAGO, hoyGuatemala, instantePago, validarAbono, validarComprobante } from '../../core/pacientes/cuenta.util';
 import { mensajeErrorCuenta } from '../../core/pacientes/errores-plan';
 import { MedioPago } from '../../core/pacientes/plan.models';
 import { Aviso } from '../../shared/aviso/aviso';
@@ -25,8 +26,8 @@ export type ResultadoAbonoDialogo = true | undefined;
 
 /**
  * Registrar un abono a cuenta (cualquier monto hasta el tope por pago de Q 20,000) y, después, adjuntar el comprobante.
- * El comprobante solo se ofrece justo tras registrar: el estado de cuenta no entrega el id de cada pago, y un pago
- * recién creado no tiene comprobante, así que adjuntarlo no es un «reemplazo» (reservado a DOCTOR y ENCARGADA).
+ * El comprobante se ofrece justo tras registrar (un pago recién creado no tiene comprobante, así que no es un
+ * «reemplazo»); después se adjunta o reemplaza desde la fila del pago en la cuenta.
  */
 @Component({
   selector: 'dentapp-abono-dialogo',
@@ -101,7 +102,7 @@ export class AbonoDialogo {
   protected readonly etiquetaReferencia = computed(() => (this.medioActual() === 'EFECTIVO' ? 'Referencia (opcional)' : 'Referencia o boleta'));
 
   constructor() {
-    this.medio.valueChanges.subscribe((m) => this.medioActual.set(m));
+    this.medio.valueChanges.pipe(takeUntilDestroyed()).subscribe((m) => this.medioActual.set(m));
   }
 
   private borrador(): BorradorAbono {
@@ -158,7 +159,7 @@ export class AbonoDialogo {
       await this.servicio.adjuntarComprobante(id, archivo);
       this.adjuntado.set(true);
     } catch (e) {
-      this.errorComprobante.set(mensajeErrorCuenta(e));
+      this.errorComprobante.set(mensajeErrorCuenta(e, { acceso: ACCESO_CUENTA.adjuntar }));
     } finally {
       this.subiendo.set(false);
     }

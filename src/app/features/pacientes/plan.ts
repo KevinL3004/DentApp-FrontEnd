@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
@@ -8,7 +8,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { leerError } from '../../core/http/api-error';
 import { mensajeErrorPlan, planDesactualizado } from '../../core/pacientes/errores-plan';
 import { ExpedienteStore } from '../../core/pacientes/expediente.store';
-import { DoctorOpcion, LineaPlan, Plan, Tratamiento } from '../../core/pacientes/plan.models';
+import { LineaPlan, OpcionesPlan, Plan, Tratamiento } from '../../core/pacientes/plan.models';
 import { PlanService } from '../../core/pacientes/plan.service';
 import {
   ETIQUETA_ESTADO_PLAN, dineroApi, dineroHablado, lineaCorregible, lineaEditable, lineasVisibles, permisosPlan, planEditable, planRequiereAtencion, textoLinea,
@@ -60,11 +60,7 @@ import { AccionPlanDialogo, CrearPlanDialogo, DatosAccionPlan, DatosCrearPlan, R
         @if (errorAccion()) { <dentapp-aviso kind="error" rol="alert">{{ errorAccion() }}</dentapp-aviso> }
         @if (planes().length === 0) {
           <dentapp-state kind="empty" message="Este paciente no tiene plan de tratamiento.">
-            @if (permisos().crearPlan) {
-              <button mat-stroked-button type="button" (click)="crear()">Crear plan</button>
-            } @else {
-              <p class="nota">Pide al doctor o a la encargada que cree el plan.</p>
-            }
+            @if (permisos().crearPlan) { <button mat-stroked-button type="button" (click)="crear()">Crear plan</button> }
           </dentapp-state>
         } @else {
           <div class="barra">
@@ -180,6 +176,8 @@ export class PlanPaciente {
   private readonly dialogo = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly intencion = new Intencion();
+  /** Descargas del PDF cuya URL del blob aún no se liberó (se liberan a los 10 s o al destruir la pantalla). */
+  private readonly urlsPdf = new Map<ReturnType<typeof setTimeout>, string>();
 
   protected readonly permisos = computed(() => permisosPlan(this.auth.usuario()?.rol));
   protected readonly estado = signal<'cargando' | 'listo' | 'error'>('cargando');
@@ -216,6 +214,13 @@ export class PlanPaciente {
   constructor() {
     effect(() => {
       if (this.store.id()) untracked(() => void this.cargar());
+    });
+    inject(DestroyRef).onDestroy(() => {
+      for (const [timer, url] of this.urlsPdf) {
+        clearTimeout(timer);
+        URL.revokeObjectURL(url);
+      }
+      this.urlsPdf.clear();
     });
   }
 
@@ -273,14 +278,10 @@ export class PlanPaciente {
     return this.tratamientos;
   }
 
-  private async doctores(): Promise<DoctorOpcion[]> {
-    return this.permisos().crearPlan ? this.servicio.doctores() : [];
-  }
-
   protected async crear(): Promise<void> {
     this.errorAccion.set('');
     try {
-      const [tratamientos, doctores] = await Promise.all([this.catalogoCompleto(), this.doctores()]);
+      const [tratamientos, { doctores }] = await Promise.all([this.catalogoCompleto(), this.servicio.opciones()]);
       const yo = this.auth.usuario()?.id ?? '';
       const datos: DatosCrearPlan = {
         pacienteId: this.store.id(), tratamientos, doctores, permisos: this.permisos(),
@@ -298,8 +299,11 @@ export class PlanPaciente {
     this.errorAccion.set('');
     const datos: DatosAccionPlan = { tipo, plan, linea };
     try {
-      if (tipo === 'rechazar') datos.motivos = await this.servicio.motivosRechazo();
-      if (tipo === 'realizar' && this.permisos().crearPlan) datos.doctores = await this.servicio.doctores();
+      if (tipo === 'rechazar' || tipo === 'realizar') {
+        const o: OpcionesPlan = await this.servicio.opciones();
+        if (tipo === 'rechazar') datos.motivos = o.motivosRechazo;
+        else datos.doctores = o.doctores;
+      }
     } catch (e) {
       this.errorAccion.set(mensajeErrorPlan(e));
       return;
@@ -320,9 +324,11 @@ export class PlanPaciente {
       maxWidth: '480px',
       data: {
         titulo: 'Reactivar plan', cuerpo: 'El plan volverá a estar propuesto y se podrá aceptar de nuevo.', accion: 'Reactivar',
-        ejecutar: () => {
-          const { opId } = this.intencion.para(`reactivar:${plan.id}:${plan.version}`);
-          return this.servicio.reactivar(plan.id, opId, plan.version);
+        ejecutar: async () => {
+          const { opId } = this.intencion.para(`reactivar:${plan.id}`);
+          const r = await this.servicio.reactivar(plan.id, opId, plan.version);
+          this.intencion.concluir(); // aplicado: la próxima reactivación es otra intención (otro opId)
+          return r;
         },
         mensajeError: (e: unknown) => {
           if (leerError(e).codigo === 'OP_ID_EN_USO') this.intencion.concluir();
@@ -365,7 +371,7 @@ export class PlanPaciente {
     const { catalogoId: _omitido, ...cambios } = l.entrada;
     void _omitido;
     if (linea && Object.keys(cambios).length === 0) return;
-    const { opId } = this.intencion.para(JSON.stringify({ p: plan.id, v: plan.version, l: linea?.id, e: l.entrada }));
+    const { opId } = this.intencion.para(JSON.stringify({ p: plan.id, l: linea?.id, e: l.entrada }));
     try {
       const nuevo = linea
         ? await this.servicio.editarLinea(plan.id, linea.id, opId, plan.version, cambios)
@@ -396,7 +402,11 @@ export class PlanPaciente {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const timer = setTimeout(() => {
+        this.urlsPdf.delete(timer);
+        URL.revokeObjectURL(url);
+      }, 10_000);
+      this.urlsPdf.set(timer, url);
     } catch (e) {
       const r = leerError(e);
       this.errorPdf.set(r.status === 429 || r.status === 403 || r.status === 404 ? mensajeErrorPlan(e) : 'No se pudo generar el PDF. Reintenta.');

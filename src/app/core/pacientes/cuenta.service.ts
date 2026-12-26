@@ -25,4 +25,14 @@ export class CuentaService {
     cuerpo.append('archivo', archivo);
     return firstValueFrom(this.api.post(`/pagos/${pagoId}/comprobante`, cuerpo));
   }
+
+  /** URL temporal (≈ 5 min) del comprobante; 404 si ya no está. `no-store`. */
+  urlArchivo(archivoId: string): Promise<{ url: string; expiraEn: string }> {
+    return firstValueFrom(this.api.get<{ url: string; expiraEn: string }>(`/archivos/${archivoId}/url`));
+  }
+
+  /** Anula un pago (solo DOCTOR y ENCARGADA). `versionEsperada` = `pagoVersion` de la fila; `opId` lo decide quien llama. */
+  anularPago(pagoId: string, opId: string, versionEsperada: number, motivo: string): Promise<unknown> {
+    return firstValueFrom(this.api.post(`/pagos/${pagoId}/anular`, { opId, versionEsperada, motivo }, false, { 'X-Dispositivo-Id': obtenerDispositivoId() }));
+  }
 }
