@@ -76,7 +76,7 @@ export interface DatosPasswordTemporalPortal {
           <span role="status">{{ anuncio() }}</span>
         </div>
         <p>Dísela al paciente por teléfono o en persona. Caduca el {{ vence() }}. No se volverá a mostrar.</p>
-        <p>Cuando la entregues, borra el portapapeles (copia cualquier otro texto). Se borra solo a los 60 segundos.</p>
+        <p>Cuando la entregues, borra el portapapeles (copia cualquier otro texto). Si sigues en esta ventana, intentaremos borrarlo a los 60 segundos.</p>
         <dentapp-aviso kind="warning" rol="note">Si cierras esta ventana sin copiarla, tendrás que generar otra.</dentapp-aviso>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
