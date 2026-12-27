@@ -56,8 +56,8 @@ export type RelacionEnlace = 'TITULAR' | 'TUTOR';
 export interface AccesoPortal {
   enlaceId: string;
   relacion: RelacionEnlace;
-  /** `id` (cuenta) hace falta para la contraseña temporal; el contrato actual no lo devuelve (ver CLAUDE.md). */
-  cuenta: { id?: string; nombres: string; celularParcial: string | null };
+  /** `id` (cuenta) es el `:cuentaId` de la contraseña temporal (contrato `docs/api/lanzamiento.md` §7). */
+  cuenta: { id: string; nombres: string; celularParcial: string | null };
   aprobadoEn: string;
   suspendido: boolean;
 }

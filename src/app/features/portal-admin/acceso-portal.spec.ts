@@ -13,7 +13,7 @@ import { PasswordTemporalPortalDialogo } from './password-temporal-portal';
 const acceso = (extra: Partial<Acceso> = {}): Acceso => ({
   enlaceId: 'e1',
   relacion: 'TITULAR',
-  cuenta: { nombres: 'Ana', celularParcial: '****1234' },
+  cuenta: { id: 'cta-1', nombres: 'Ana', celularParcial: '****1234' },
   aprobadoEn: '2027-01-05T15:00:00.000Z',
   suspendido: false,
   ...extra,
@@ -51,7 +51,7 @@ describe('AccesoPortal (A2)', () => {
   });
 
   it('lista los accesos con relación, nombre y celular parcial; marca el suspendido', async () => {
-    api.accesos.mockResolvedValue([acceso(), acceso({ enlaceId: 'e2', relacion: 'TUTOR', suspendido: true, cuenta: { nombres: 'Rosa', celularParcial: null } })]);
+    api.accesos.mockResolvedValue([acceso(), acceso({ enlaceId: 'e2', relacion: 'TUTOR', suspendido: true, cuenta: { id: 'cta-2', nombres: 'Rosa', celularParcial: null } })]);
     await montar();
     expect(texto()).toContain('Ana · ****1234');
     expect(texto()).toContain('Rosa');
@@ -95,13 +95,19 @@ describe('AccesoPortal (A2)', () => {
   });
 
   describe('contraseña temporal', () => {
-    it('sin id de cuenta en el API no ofrece el botón (incompatibilidad documentada)', async () => {
+    it.each(['DOCTOR', 'ASISTENTE_ENCARGADA'] as const)('con la forma real del API, %s ve el botón', async (rol) => {
       api.accesos.mockResolvedValue([acceso()]);
-      await montar();
+      await montar(rol);
+      expect(boton(el(), 'Dar contraseña temporal')).toBeDefined();
+    });
+
+    it('con la forma real del API, la ASISTENTE no ve el botón', async () => {
+      api.accesos.mockResolvedValue([acceso()]);
+      await montar('ASISTENTE');
       expect(boton(el(), 'Dar contraseña temporal')).toBeUndefined();
     });
 
-    it('con id de cuenta abre el diálogo con solo el cuentaId (la clave nunca viaja en data)', async () => {
+    it('abre el diálogo con solo el cuentaId (la clave nunca viaja en data)', async () => {
       api.accesos.mockResolvedValue([acceso({ cuenta: { id: 'cta-9', nombres: 'Ana', celularParcial: null } })]);
       await montar();
       boton(el(), 'Dar contraseña temporal')!.click();
@@ -170,14 +176,14 @@ describe('AccesoPortal (A2)', () => {
 
   it('cambiar de paciente recarga y descarta la respuesta tardía del anterior', async () => {
     let soltarViejo!: (a: Acceso[]) => void;
-    api.accesos.mockImplementationOnce(() => new Promise<Acceso[]>((r) => (soltarViejo = r))).mockResolvedValueOnce([acceso({ cuenta: { nombres: 'Nuevo', celularParcial: null } })]);
+    api.accesos.mockImplementationOnce(() => new Promise<Acceso[]>((r) => (soltarViejo = r))).mockResolvedValueOnce([acceso({ cuenta: { id: 'cta-3', nombres: 'Nuevo', celularParcial: null } })]);
     TestBed.configureTestingModule({ imports: [Anfitrion], providers: [authCon('DOCTOR'), { provide: PortalAdminService, useValue: api }] });
     fixture = TestBed.createComponent(Anfitrion);
     fixture.detectChanges();
     fixture.componentInstance.id.set('pac-2');
     fixture.detectChanges();
     await asentar(fixture);
-    soltarViejo([acceso({ cuenta: { nombres: 'Viejo', celularParcial: null } })]);
+    soltarViejo([acceso({ cuenta: { id: 'cta-4', nombres: 'Viejo', celularParcial: null } })]);
     await asentar(fixture);
     expect(api.accesos).toHaveBeenNthCalledWith(1, 'pac-1');
     expect(api.accesos).toHaveBeenNthCalledWith(2, 'pac-2');
