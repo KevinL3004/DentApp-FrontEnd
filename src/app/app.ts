@@ -9,16 +9,17 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
-import { enlacesMenu } from './core/navegacion';
+import { enlacePortalAdmin, enlacesMenu } from './core/navegacion';
 import { InactividadService } from './core/auth/inactividad.service';
 import { TemaService } from './core/tema/tema.service';
+import { Campana } from './features/portal-admin/campana';
 import type { InactividadDialogo } from './shared/dialogos/inactividad';
 import { Icon } from './shared/state/icon';
 import { State } from './shared/state/state';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatToolbarModule, MatButtonModule, MatMenuModule, Icon, State],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatToolbarModule, MatButtonModule, MatMenuModule, Icon, State, Campana],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -47,7 +48,7 @@ export class App {
     return !!u && this.auth.autenticado() && !u.debeCambiarPassword && !this.auth.codigosPendientes();
   });
 
-  protected readonly enlaces = computed(() => enlacesMenu(this.auth.usuario()?.rol));
+  protected readonly enlaces = computed(() => [...enlacesMenu(this.auth.usuario()?.rol), ...enlacePortalAdmin(this.auth.usuario()?.rol)]);
 
   private avisoInactividad: MatDialogRef<InactividadDialogo> | null = null;
   private abriendoAviso = false;

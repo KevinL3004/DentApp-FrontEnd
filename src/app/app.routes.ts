@@ -178,6 +178,30 @@ export const routes: Routes = [
           },
         ],
       },
+      {
+        // Administración del portal de pacientes: lectura para todo el personal; configuración y borrado de cuentas solo DOCTOR y ENCARGADA.
+        path: 'portal-admin',
+        loadComponent: () => import('./features/portal-admin/portal-admin-shell').then((m) => m.PortalAdminShell),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'solicitudes' },
+          { path: 'solicitudes', title: 'Solicitudes de cuenta · DentApp', loadComponent: () => import('./features/portal-admin/solicitudes').then((m) => m.PortalSolicitudes) },
+          { path: 'solicitudes/:id', title: 'Revisar solicitud · DentApp', loadComponent: () => import('./features/portal-admin/solicitud-revision').then((m) => m.PortalSolicitudRevision) },
+          { path: 'comprobantes', title: 'Pagos por validar · DentApp', loadComponent: () => import('./features/portal-admin/comprobantes').then((m) => m.PortalComprobantes) },
+          {
+            path: 'solicitudes-borrado',
+            canActivate: [rolGuard(...GESTORES)],
+            title: 'Borrado de cuentas · DentApp',
+            loadComponent: () => import('./features/portal-admin/solicitudes-borrado').then((m) => m.PortalSolicitudesBorrado),
+          },
+          {
+            path: 'configuracion',
+            canActivate: [rolGuard(...GESTORES)],
+            canDeactivate: [sinGuardarGuard],
+            title: 'Configuración del portal · DentApp',
+            loadComponent: () => import('./features/portal-admin/configuracion').then((m) => m.PortalConfiguracion),
+          },
+        ],
+      },
       { path: 'sin-acceso', title: 'Sin acceso · DentApp', loadComponent: () => import('./features/sistema/sin-acceso').then((m) => m.SinAcceso) },
     ],
   },

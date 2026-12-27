@@ -14,6 +14,8 @@
           </nav>
         }
         <span class="espacio"></span>
+        <!-- Carga diferida: la campana y su sondeo no pesan en el bundle inicial. -->
+        @defer (on idle) { <dentapp-campana /> }
         @if (!ancho()) {
           <button mat-icon-button type="button" aria-label="Menú de navegación" [matMenuTriggerFor]="menuNav"><dentapp-icon name="menu" /></button>
         }
