@@ -43,7 +43,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-Cache-Control: no-store            # solo para index.html y config.json (los .js/.css llevan hash y pueden cachearse)
+Cache-Control: no-store            # index.html, config.json y toda ruta de la SPA (render.yaml las enumera); los .js/.css llevan hash y pueden cachearse
 ```
 `<apiUrl>` es el origen de `config.json`. `'unsafe-inline'` en estilos es necesario por Angular Material. El API debe exponer `Retry-After` por CORS (ya lo hace).
 

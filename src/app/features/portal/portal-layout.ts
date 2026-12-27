@@ -12,6 +12,7 @@ import { PortalInactividadService } from '../../core/portal/portal-inactividad.s
 import { PortalNotificacionesService } from '../../core/portal/portal-notificaciones.service';
 import { PortalSesionService } from '../../core/portal/portal-sesion.service';
 import { EnlacePortal } from '../../core/portal/portal.models';
+import { EnlacesLegales } from '../../shared/legal/enlaces-legales';
 import { Icon } from '../../shared/state/icon';
 import type { PortalInactividadDialogo } from './portal-inactividad-dialogo';
 
@@ -27,7 +28,7 @@ export const personaDe = (e: EnlacePortal): string => (e.relacion === 'TUTOR' ? 
  */
 @Component({
   selector: 'dentapp-portal-layout',
-  imports: [RouterOutlet, RouterLink, MatButtonModule, MatFormFieldModule, MatSelectModule, Icon],
+  imports: [RouterOutlet, RouterLink, MatButtonModule, MatFormFieldModule, MatSelectModule, Icon, EnlacesLegales],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: flex; flex-direction: column; min-block-size: 100%; }
@@ -48,7 +49,9 @@ export const personaDe = (e: EnlacePortal): string => (e.relacion === 'TUTOR' ? 
     .nav a.activo { border-block-start-color: var(--dentapp-primary); font-weight: 500; background: var(--dentapp-primary-container); }
     main { flex: 1; inline-size: 100%; max-inline-size: 960px; margin-inline: auto; box-sizing: border-box; padding: var(--dentapp-space-6) var(--dentapp-space-4) 96px; font-size: 1.0625rem; line-height: 1.55; }
     main:focus { outline: none; }
-    @media (min-width: 768px) { .cab__fila, .selector { padding-inline: var(--dentapp-space-6); } main { padding-inline: var(--dentapp-space-6); } }
+    .pie { padding: 0 var(--dentapp-space-4) var(--dentapp-space-6); max-inline-size: 960px; margin-inline: auto; inline-size: 100%; box-sizing: border-box; }
+    .pie--nav { padding-block-end: 72px; }
+    @media (min-width: 768px) { .cab__fila, .selector { padding-inline: var(--dentapp-space-6); } main, .pie { padding-inline: var(--dentapp-space-6); } }
     @media (min-width: 1280px) {
       .cab__fila { padding-inline: var(--dentapp-space-8); }
       .selector { padding-inline: var(--dentapp-space-8); }
@@ -56,6 +59,7 @@ export const personaDe = (e: EnlacePortal): string => (e.relacion === 'TUTOR' ? 
       .nav a { flex: none; padding-inline: var(--dentapp-space-4); min-block-size: 48px; border-block-start: 0; border-block-end: 3px solid transparent; }
       .nav a.activo { border-block-end-color: var(--dentapp-primary); }
       main { padding-block-end: var(--dentapp-space-8); }
+      .pie, .pie--nav { padding-block-end: var(--dentapp-space-6); padding-inline: var(--dentapp-space-8); }
     }
   `,
   template: `
@@ -101,6 +105,7 @@ export const personaDe = (e: EnlacePortal): string => (e.relacion === 'TUTOR' ? 
       }
     </header>
     <main id="contenido" tabindex="-1"><router-outlet /></main>
+    <footer class="pie" [class.pie--nav]="completa()"><dentapp-enlaces-legales /></footer>
   `,
 })
 export class PortalLayout {

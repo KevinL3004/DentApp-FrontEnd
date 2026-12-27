@@ -9,7 +9,11 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
-    "test:ci": "ng test --watch=false"
+    "test:ci": "ng test --watch=false",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "check:legal": "node scripts/comprobar-release.mjs --legal",
+    "check:render": "node scripts/comprobar-release.mjs --render",
+    "check:release": "node scripts/comprobar-release.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

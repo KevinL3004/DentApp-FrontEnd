@@ -52,6 +52,15 @@ describe('Login', () => {
     expect(ojo.getAttribute('aria-label')).toBe('Ocultar contraseña');
   });
 
+  it('enlaza el aviso de privacidad y los términos en pestaña nueva con noopener noreferrer', () => {
+    const f = crear();
+    for (const ruta of ['/legal/privacidad', '/legal/terminos', '/legal/eliminar-cuenta']) {
+      const a = el(f).querySelector<HTMLAnchorElement>(`a[href="${ruta}"]`)!;
+      expect(a.target).toBe('_blank');
+      expect(a.rel).toBe('noopener noreferrer');
+    }
+  });
+
   it('con campos vacíos muestra errores, no llama a la API y no deshabilita el botón', async () => {
     const f = crear();
     el(f).querySelector('form')!.dispatchEvent(new Event('submit'));

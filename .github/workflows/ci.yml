@@ -20,6 +20,8 @@ jobs:
       - run: npm ci
       - run: npm run lint -- --max-warnings=0
       - run: npm run test:ci
+      - name: Scripts de release y cabeceras de render.yaml
+        run: npm run test:scripts
       - run: npm run build
       - name: config.json por entorno (build:render)
         run: |

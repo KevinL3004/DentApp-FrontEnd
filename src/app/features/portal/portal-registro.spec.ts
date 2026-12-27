@@ -55,6 +55,18 @@ describe('PortalRegistro', () => {
     expect(texto(fixture)).toContain('madre, padre o tutor');
   });
 
+  it('el paso de términos enlaza ambos textos legales en pestaña nueva con noopener noreferrer', async () => {
+    await paso1();
+    await paso2();
+    expect(texto(fixture)).toContain('Paso 3 de 3');
+    for (const [ruta, nombre] of [['/legal/terminos', 'Términos de uso'], ['/legal/privacidad', 'Aviso de privacidad']]) {
+      const a = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(`a[href="${ruta}"]`)!;
+      expect(a.textContent).toContain(nombre);
+      expect(a.target).toBe('_blank');
+      expect(a.rel).toBe('noopener noreferrer');
+    }
+  });
+
   it('exige 12 caracteres y aceptar los términos; sin ellos no envía', async () => {
     await paso1();
     expect(texto(fixture)).toContain('Paso 2 de 3');

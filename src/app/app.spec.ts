@@ -31,4 +31,18 @@ describe('App', () => {
     expect(el.querySelector('header')).toBeNull();
     expect(el.textContent).not.toContain('Cargando');
   });
+
+  it('en /legal/* (pública, sin guarda que restaure la sesión) no queda «Cargando…» de la sesión del personal y sí hay <main id="contenido">', async () => {
+    @Component({ template: '<h1>Texto legal falso</h1>' })
+    class LegalFalso {}
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'legal/privacidad', component: LegalFalso }])] });
+    const f = TestBed.createComponent(App);
+    f.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/legal/privacidad');
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('main#contenido h1')?.textContent).toContain('Texto legal falso');
+    expect(el.textContent).not.toContain('Cargando');
+    expect(el.querySelector('header')).toBeNull();
+  });
 });
