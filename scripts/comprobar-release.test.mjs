@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { comprobarLegal, comprobarRender } from './comprobar-release.mjs';
+import { extraerSegmentos } from './rutas-spa.mjs';
 
 const raiz = resolve(fileURLToPath(import.meta.url), '..', '..');
 const carpeta = (priv, term) => {
@@ -56,20 +57,24 @@ test('render: caché larga e immutable para .js y .css con hash', () => {
   }
 });
 
+/** Rutas (o archivos fijos) de `segmentos` que no tienen regla Cache-Control: no-store en `noStoreSet`. */
+const sinNoStore = (segmentos, noStoreSet) => [
+  ...[...segmentos].filter((s) => !noStoreSet.has(`/${s}`) && !noStoreSet.has(`/${s}/*`)).map((s) => `/${s}`),
+  ...['/', '/index.html', '/config.json'].filter((p) => !noStoreSet.has(p)),
+];
+const mensajeFaltan = (faltan) => faltan.map((r) => `Añade \`${r}\` y \`${r}/*\` con Cache-Control: no-store en render.yaml`).join('\n');
+
 test('render: no-store en la raíz, index.html, config.json y en cada ruta de primer nivel de la SPA', () => {
-  const rutas = readFileSync(join(raiz, 'src/app/app.routes.ts'), 'utf8');
-  const raizAreaProtegida = rutas.indexOf('canActivate: [sesionGuard],\n    children');
-  assert.ok(raizAreaProtegida > 0, 'cambió la forma de app.routes.ts: ajusta esta prueba');
-  // Rutas de primer nivel (sangría de 2 y 4 espacios del objeto) y del área protegida (hijos de path '').
-  const segmento = (p) => p.split('/')[0];
-  const nivel1 = [...rutas.matchAll(/^ {4}path: '([^']+)'/gm)].map((m) => m[1]);
-  const protegidas = [...rutas.slice(raizAreaProtegida).matchAll(/^ {8}path: '([^']+)'/gm)].map((m) => m[1]);
-  const segmentos = new Set([...nivel1, ...protegidas].filter((p) => p !== '**').map(segmento));
-  assert.ok(segmentos.has('portal') && segmentos.has('legal') && segmentos.has('cuenta') && segmentos.has('administracion'), `rutas detectadas: ${[...segmentos]}`);
-  const faltan = [];
-  for (const s of segmentos) if (!noStore.has(`/${s}`) && !(noStore.has(`/${s}/*`))) faltan.push(s);
-  for (const p of ['/', '/index.html', '/config.json']) if (!noStore.has(p)) faltan.push(p);
-  assert.deepEqual(faltan, []);
+  const segmentos = extraerSegmentos(readFileSync(join(raiz, 'src/app/app.routes.ts'), 'utf8'));
+  const faltan = sinNoStore(segmentos, noStore);
+  assert.deepEqual(faltan, [], mensajeFaltan(faltan));
+});
+
+test('render: una ruta nueva sin regla se detecta, sea cual sea su sangría, y el mensaje dice qué añadir', () => {
+  const fuente = "export const routes: Routes = [\n{path:'legal/x'},\n      { children: [ {\n path: 'laboratorios' } ], path: '' },\n];";
+  const faltan = sinNoStore(extraerSegmentos(fuente), noStore);
+  assert.deepEqual(faltan, ['/laboratorios']);
+  assert.match(mensajeFaltan(faltan), /Añade `\/laboratorios` y `\/laboratorios\/\*` con Cache-Control: no-store en render\.yaml/);
 });
 
 test('render: las rutas con hijos tienen /<ruta> y /<ruta>/*', () => {

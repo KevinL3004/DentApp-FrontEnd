@@ -91,6 +91,21 @@ describe('PaginaLegal', () => {
     expect(texto()).toContain('<b>negrita</b>');
   });
 
+  it('un documento desconocido en la ruta muestra el error y no pide ni muestra ningún otro texto', () => {
+    TestBed.configureTestingModule({
+      imports: [PaginaLegal],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: ActivatedRoute, useValue: { snapshot: { data: { documento: 'otro' } } } }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PaginaLegal);
+    fixture.detectChanges();
+    http.expectNone(() => true);
+    expect(texto()).toContain('No pudimos cargar este documento');
+    expect(texto()).not.toContain('Aviso de privacidad');
+    expect(texto()).not.toContain('Versión');
+    expect([...html().querySelectorAll('button')].some((b) => b.textContent?.includes('Reintentar'))).toBe(false);
+  });
+
   it('enlaza al otro documento en una pestaña nueva con noopener noreferrer', async () => {
     abrir('privacidad');
     await responder('/legal/privacidad.md', 'Texto.');
