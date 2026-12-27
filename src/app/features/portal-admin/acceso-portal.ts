@@ -66,9 +66,7 @@ import { DatosPasswordTemporalPortal, PasswordTemporalPortalDialogo, configPassw
                         <button mat-stroked-button type="button" [disabled]="ocupado()" (click)="reactivar(a)">Reactivar acceso</button>
                       } @else {
                         <button mat-stroked-button type="button" class="btn-peligro" [disabled]="ocupado()" (click)="revocar(a)">Revocar acceso</button>
-                        @if (a.cuenta.id) {
-                          <button mat-stroked-button type="button" class="btn-neutro" [disabled]="ocupado()" (click)="passwordTemporal(a.cuenta.id)">Dar contraseña temporal</button>
-                        }
+                        <button mat-stroked-button type="button" class="btn-neutro" [disabled]="ocupado()" (click)="passwordTemporal(a.cuenta.id)">Dar contraseña temporal</button>
                       }
                     </div>
                   }
