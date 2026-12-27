@@ -51,6 +51,26 @@ export const routes: Routes = [
     loadComponent: () => import('./features/sistema/sin-conexion').then((m) => m.SinConexion),
   },
 
+  // Textos legales públicos (sin sesión ni guardas): los enlaza el registro del portal, el pie del portal y el login.
+  {
+    path: 'legal/privacidad',
+    data: { documento: 'privacidad' },
+    title: 'Aviso de privacidad · DentApp',
+    loadComponent: () => import('./features/legal/pagina-legal').then((m) => m.PaginaLegal),
+  },
+  {
+    path: 'legal/terminos',
+    data: { documento: 'terminos' },
+    title: 'Términos de uso · DentApp',
+    loadComponent: () => import('./features/legal/pagina-legal').then((m) => m.PaginaLegal),
+  },
+
+  {
+    path: 'legal/eliminar-cuenta',
+    title: 'Eliminar mi cuenta · DentApp',
+    loadComponent: () => import('./features/legal/eliminar-cuenta').then((m) => m.EliminarCuentaLegal),
+  },
+
   // Portal del paciente: sesión propia (no comparte nada con la del personal). Los títulos nunca llevan datos del paciente.
   {
     path: 'p',

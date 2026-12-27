@@ -74,6 +74,11 @@ const sinEspacios = (c: AbstractControl<string>): ValidationErrors | null => (c.
             }
             @case (3) {
               <p>Para enviar tu solicitud necesitamos que aceptes los términos y el aviso de privacidad.</p>
+              <p>
+                Léelos aquí (se abren en una pestaña nueva):
+                <a routerLink="/legal/terminos" target="_blank" rel="noopener noreferrer">Términos de uso</a> y
+                <a routerLink="/legal/privacidad" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a>.
+              </p>
               <mat-checkbox [formControl]="form.controls.terminos" aria-describedby="error-terminos" data-autofoco>Acepto los términos y el aviso de privacidad</mat-checkbox>
               @if (form.controls.terminos.touched && form.controls.terminos.invalid) { <p id="error-terminos" class="texto-suave" role="alert">Debes aceptar para continuar.</p> }
               <p class="texto-suave">Tu cuenta no se activa sola: la clínica revisará tu solicitud.</p>

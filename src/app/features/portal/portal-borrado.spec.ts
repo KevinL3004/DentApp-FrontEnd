@@ -55,6 +55,23 @@ describe('Borrado de cuenta (pantallas públicas)', () => {
     expect(texto(f)).toContain('Espera 30 s');
   });
 
+  it('incrustada: el título baja a h2 (sin segundo h1) y no ofrece «Volver» al portal', async () => {
+    servicio.solicitarBorrado.mockResolvedValue({});
+    TestBed.configureTestingModule({ imports: [PortalSolicitarBorrado], providers: [provideRouter([]), { provide: PortalService, useValue: servicio }] });
+    const f = TestBed.createComponent(PortalSolicitarBorrado);
+    f.componentRef.setInput('incrustado', true);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')).toBeNull();
+    expect(el.querySelector('h2')!.textContent).toContain('Pedir que eliminen mi cuenta');
+    escribir(f, 0, 'clinica-sonrisa');
+    escribir(f, 1, '55551234');
+    enviar(f);
+    await esperar(f);
+    expect(texto(f)).toContain('Si los datos coinciden');
+    expect(el.querySelector('a[href="/portal/entrar"]')).toBeNull();
+  });
+
   it('cuenta eliminada: pantalla neutra con salida a entrar', () => {
     const f = montar(PortalCuentaEliminada);
     expect(texto(f)).toContain('Tu cuenta fue eliminada.');

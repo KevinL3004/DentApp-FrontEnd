@@ -1,5 +1,6 @@
 # Blueprint de Render para la web de DentApp (Static Site). Guía: DentApp-BackEnd/docs/despliegue.md
 # ANTES de aplicar el Blueprint, sustituye <DOMINIO> por el dominio real (en connect-src y API_URL).
+# `npm run check:render` falla mientras quede <DOMINIO> (P-9; se corre al preparar el release, no en los PR).
 # Sin secretos: config.json solo lleva la URL pública de la API.
 services:
   - type: web
@@ -37,11 +38,77 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(), microphone=(), geolocation=(), payment=()
-      # index.html y config.json nunca se cachean (cambian con cada despliegue)
+      # P-16: toda ruta de la SPA (la cáscara index.html, que Render sirve por la reescritura de arriba) y config.json van con
+      # no-store. NO se usa `/*`: también casaría con los .js/.css con hash y Render no documenta qué cabecera gana si dos reglas
+      # fijan el mismo nombre, así que las reglas de no-store y de caché larga no se solapan. Al añadir una ruta de primer nivel en
+      # app.routes.ts, añade aquí su `/<ruta>` y `/<ruta>/*` (scripts/comprobar-release.test.mjs lo comprueba en CI).
+      - path: /
+        name: Cache-Control
+        value: no-store
       - path: /index.html
         name: Cache-Control
         value: no-store
       - path: /config.json
+        name: Cache-Control
+        value: no-store
+      - path: /iniciar-sesion
+        name: Cache-Control
+        value: no-store
+      - path: /cambiar-password-temporal
+        name: Cache-Control
+        value: no-store
+      - path: /sin-conexion
+        name: Cache-Control
+        value: no-store
+      - path: /sin-acceso
+        name: Cache-Control
+        value: no-store
+      - path: /mfa
+        name: Cache-Control
+        value: no-store
+      - path: /mfa/*
+        name: Cache-Control
+        value: no-store
+      - path: /p
+        name: Cache-Control
+        value: no-store
+      - path: /p/*
+        name: Cache-Control
+        value: no-store
+      - path: /portal
+        name: Cache-Control
+        value: no-store
+      - path: /portal/*
+        name: Cache-Control
+        value: no-store
+      - path: /legal
+        name: Cache-Control
+        value: no-store
+      - path: /legal/*
+        name: Cache-Control
+        value: no-store
+      - path: /cuenta
+        name: Cache-Control
+        value: no-store
+      - path: /cuenta/*
+        name: Cache-Control
+        value: no-store
+      - path: /administracion
+        name: Cache-Control
+        value: no-store
+      - path: /administracion/*
+        name: Cache-Control
+        value: no-store
+      - path: /pacientes
+        name: Cache-Control
+        value: no-store
+      - path: /pacientes/*
+        name: Cache-Control
+        value: no-store
+      - path: /portal-admin
+        name: Cache-Control
+        value: no-store
+      - path: /portal-admin/*
         name: Cache-Control
         value: no-store
       # JS y CSS llevan hash en el nombre: cache larga

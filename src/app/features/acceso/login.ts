@@ -8,6 +8,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { leerError, mensajeError } from '../../core/http/api-error';
 import { Aviso } from '../../shared/aviso/aviso';
 import { Campo } from '../../shared/campo/campo';
+import { EnlacesLegales } from '../../shared/legal/enlaces-legales';
 import { enfocarPrimerInvalido } from '../../shared/util/formularios';
 
 export const TEXTO_CREDENCIALES =
@@ -18,7 +19,7 @@ export const correoValido = (c: AbstractControl<string>): ValidationErrors | nul
 
 @Component({
   selector: 'dentapp-login',
-  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso],
+  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso, EnlacesLegales],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="acceso">
@@ -62,6 +63,7 @@ export const correoValido = (c: AbstractControl<string>): ValidationErrors | nul
           <p class="texto-suave">¿No puedes entrar? Habla con el doctor o la encargada de tu clínica.</p>
         </form>
       </mat-card>
+      <dentapp-enlaces-legales />
     </div>
   `,
 })

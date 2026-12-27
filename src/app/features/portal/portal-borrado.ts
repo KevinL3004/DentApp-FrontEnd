@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -41,10 +41,10 @@ export class PortalEliminarCuenta {}
   styles: `:host { display: block; max-inline-size: 560px; } .tarjeta { padding: var(--dentapp-space-6) var(--dentapp-space-4); box-sizing: border-box; }`,
   template: `
     <mat-card appearance="outlined" class="tarjeta">
-      <h1 class="titulo" tabindex="-1">Pedir que eliminen mi cuenta</h1>
+      @if (incrustado()) { <h2 class="subtitulo">Pedir que eliminen mi cuenta</h2> } @else { <h1 class="titulo" tabindex="-1">Pedir que eliminen mi cuenta</h1> }
       @if (enviada()) {
         <dentapp-aviso kind="success" rol="status">Si los datos coinciden, la clínica verificará tu identidad y se comunicará contigo.</dentapp-aviso>
-        <p><a mat-stroked-button routerLink="/portal/entrar">Volver</a></p>
+        @if (!incrustado()) { <p><a mat-stroked-button routerLink="/portal/entrar">Volver</a></p> }
       } @else {
         <form class="pila" [formGroup]="form" (ngSubmit)="enviar()" novalidate #formulario>
           @if (error()) { <dentapp-aviso kind="error" rol="alert">{{ error() }}</dentapp-aviso> }
@@ -63,6 +63,8 @@ export class PortalEliminarCuenta {}
   `,
 })
 export class PortalSolicitarBorrado {
+  /** Dentro de `/legal/eliminar-cuenta` (que ya trae su h1): el título baja a h2 y no hay enlace de «Volver» al portal. */
+  readonly incrustado = input(false);
   private readonly servicio = inject(PortalService);
   private readonly raiz = viewChild<ElementRef<HTMLElement>>('formulario');
   protected readonly enCurso = signal(false);

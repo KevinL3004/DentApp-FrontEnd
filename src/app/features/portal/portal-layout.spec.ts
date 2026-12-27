@@ -34,6 +34,21 @@ describe('PortalLayout', () => {
     return f;
   }
 
+  it('el pie enlaza privacidad y términos en pestaña nueva, con y sin sesión', () => {
+    for (const autenticado of [false, true]) {
+      TestBed.resetTestingModule();
+      const f = crear((s) => {
+        s.autenticado.set(autenticado);
+      });
+      const pie = (f.nativeElement as HTMLElement).querySelector('footer')!;
+      for (const ruta of ['/legal/privacidad', '/legal/terminos', '/legal/eliminar-cuenta']) {
+        const a = pie.querySelector<HTMLAnchorElement>(`a[href="${ruta}"]`)!;
+        expect(a.target).toBe('_blank');
+        expect(a.rel).toBe('noopener noreferrer');
+      }
+    }
+  });
+
   it('sin sesión: solo la marca y el contenido; ni navegación ni avisos ni «Cerrar sesión»', async () => {
     const f = crear((s) => {
       s.autenticado.set(false);
