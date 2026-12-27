@@ -68,7 +68,6 @@ describe('AccionPortalDialogo', () => {
   it.each([
     [403, undefined, 'Tu rol no permite esta acción.'],
     [500, undefined, 'No se pudo completar. Inténtalo de nuevo.'],
-    [404, undefined, 'No encontramos esta información.'],
     [422, 'IDENTIDAD_NO_COINCIDE', 'El DPI o la fecha de nacimiento no coinciden'],
   ])('error %s %s: muestra el texto y deja reintentar', async (status, codigo, texto) => {
     const ejecutar = vi.fn().mockRejectedValueOnce(errorHttp(status, codigo));
@@ -78,6 +77,12 @@ describe('AccionPortalDialogo', () => {
     expect(ref.close).not.toHaveBeenCalled();
     expect(ref.disableClose).toBe(false);
     expect(boton(el(), 'Denegar solicitud')!.disabled).toBe(false);
+  });
+
+  it('404 (ya no existe): cierra pidiendo recargar la lista, igual que un 409 resuelto por otra persona', async () => {
+    montar({ ejecutar: vi.fn().mockRejectedValueOnce(errorHttp(404)) });
+    await confirmar();
+    expect(ref.close).toHaveBeenCalledWith({ recargar: expect.stringContaining('No encontramos esta información.') });
   });
 
   it('409 resuelto por otra persona: cierra pidiendo recargar con el texto', async () => {

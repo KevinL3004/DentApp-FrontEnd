@@ -1,3 +1,4 @@
+import { AuthService } from '../../core/auth/auth.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -118,6 +119,8 @@ export class ComprobanteDialogo {
   private readonly servicio = inject(PortalAdminService);
   private readonly cuenta = inject(CuentaService);
   private readonly intencion = new Intencion();
+  private readonly auth = inject(AuthService);
+  private destruido = false;
   private temporizadorEnlace: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly medios = MEDIOS_COMPROBANTE;
@@ -147,7 +150,10 @@ export class ComprobanteDialogo {
   protected readonly espera = crearEspera();
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizadorEnlace));
+    inject(DestroyRef).onDestroy(() => {
+      this.destruido = true;
+      clearTimeout(this.temporizadorEnlace);
+    });
   }
 
   protected empezarRechazo(): void {
@@ -166,7 +172,7 @@ export class ComprobanteDialogo {
     this.enlace.set(null);
     this.abriendo.set(true);
     try {
-      const respaldo = await abrirUrlArchivo(() => this.cuenta.urlArchivo(this.c.archivoId));
+      const respaldo = await abrirUrlArchivo(() => this.cuenta.urlArchivo(this.c.archivoId), undefined, () => !this.destruido && !!this.auth.usuario());
       if (respaldo) {
         this.enlace.set(respaldo);
         clearTimeout(this.temporizadorEnlace);

@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { errorHttp } from '../../../testing/expediente';
 import { asentar, boton, comprobante, textoDe } from '../../../testing/portal-admin';
+import { signal } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
 import { CuentaService } from '../../core/pacientes/cuenta.service';
 import { PortalAdminService } from '../../core/portal-admin/portal-admin.service';
 import { ComprobanteDialogo } from './comprobante-dialogo';
@@ -10,6 +12,7 @@ describe('ComprobanteDialogo (A4)', () => {
   const api = { validar: vi.fn(), rechazar: vi.fn() };
   const cuenta = { urlArchivo: vi.fn() };
   const ref = { close: vi.fn(), disableClose: false };
+  const usuario = signal<{ id: string } | null>({ id: 'u1' });
   const ventana = { opener: 'x' as unknown, location: { replace: vi.fn() }, close: vi.fn() };
   let abrir: ReturnType<typeof vi.spyOn>;
   let fixture: ComponentFixture<ComprobanteDialogo>;
@@ -26,6 +29,7 @@ describe('ComprobanteDialogo (A4)', () => {
         { provide: MatDialogRef, useValue: ref },
         { provide: PortalAdminService, useValue: api },
         { provide: CuentaService, useValue: cuenta },
+        { provide: AuthService, useValue: { usuario } },
       ],
     });
     fixture = TestBed.createComponent(ComprobanteDialogo);
@@ -54,6 +58,7 @@ describe('ComprobanteDialogo (A4)', () => {
     cuenta.urlArchivo.mockReset();
     ref.close.mockReset();
     ref.disableClose = false;
+    usuario.set({ id: 'u1' });
     ventana.opener = 'x';
     ventana.location.replace.mockReset();
     ventana.close.mockReset();
@@ -99,6 +104,31 @@ describe('ComprobanteDialogo (A4)', () => {
       expect(boton(el(), 'Reintentar')).toBeDefined();
     });
 
+    it('si se cierra la sesión mientras se pide la URL, no navega y cierra la ventana en blanco', async () => {
+      let soltar!: (v: { url: string; expiraEn: string }) => void;
+      cuenta.urlArchivo.mockReturnValue(new Promise((r) => (soltar = r)));
+      montar();
+      boton(el(), 'Ver comprobante')!.click();
+      usuario.set(null);
+      soltar({ url: 'https://almacen.test/c?firma=1', expiraEn: '' });
+      await asentar(fixture);
+      expect(ventana.location.replace).not.toHaveBeenCalled();
+      expect(ventana.close).toHaveBeenCalled();
+      expect(el().querySelector('a.enlace')).toBeNull();
+    });
+
+    it('si el diálogo se destruye mientras se pide la URL, no navega y cierra la ventana en blanco', async () => {
+      let soltar!: (v: { url: string; expiraEn: string }) => void;
+      cuenta.urlArchivo.mockReturnValue(new Promise((r) => (soltar = r)));
+      montar();
+      boton(el(), 'Ver comprobante')!.click();
+      fixture.destroy();
+      soltar({ url: 'https://almacen.test/c?firma=1', expiraEn: '' });
+      await new Promise((r) => setTimeout(r));
+      expect(ventana.location.replace).not.toHaveBeenCalled();
+      expect(ventana.close).toHaveBeenCalled();
+    });
+
     it('ventana bloqueada por el navegador: ofrece el enlace de respaldo', async () => {
       abrir.mockReturnValue(null);
       cuenta.urlArchivo.mockResolvedValue({ url: 'https://almacen.test/c?firma=1', expiraEn: '' });
@@ -127,6 +157,17 @@ describe('ComprobanteDialogo (A4)', () => {
       ctl('monto').setValue('150');
       await validar();
       expect(api.validar.mock.calls[0][1].monto).toBe('150.00');
+    });
+
+    it('dos éxitos seguidos: el segundo es otra intención (opId distinto, concluir() tras el éxito)', async () => {
+      api.validar.mockResolvedValue(undefined);
+      montar();
+      await validar();
+      // El diálogo real se cierra tras el éxito; el doble de MatDialogRef no, así que se libera el envío a mano.
+      (fixture.componentInstance as unknown as { enCurso: { set(v: boolean): void } }).enCurso.set(false);
+      await validar();
+      expect(api.validar).toHaveBeenCalledTimes(2);
+      expect(api.validar.mock.calls[1][1].opId).not.toBe(api.validar.mock.calls[0][1].opId);
     });
 
     it('monto 0, mayor a Q20,000 o referencia vacía: no envía', async () => {

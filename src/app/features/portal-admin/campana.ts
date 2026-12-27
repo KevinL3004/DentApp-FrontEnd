@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
@@ -70,12 +70,18 @@ import { Icon } from '../../shared/state/icon';
 export class Campana {
   protected readonly avisos = inject(AvisosService);
   private readonly auth = inject(AuthService);
+  /** Solo cambia con la identidad: refrescar el perfil (objeto nuevo, mismo id) no reinicia el sondeo. */
+  private readonly usuarioId = computed(() => this.auth.usuario()?.id);
 
   constructor() {
-    this.avisos.iniciar();
-    // Sin sesión no se sondea ni queda nada en memoria (cierre de sesión, también el de otra pestaña).
+    // Sin sesión no se sondea ni queda nada en memoria (cierre de sesión, también el de otra pestaña). Si cambia la identidad
+    // (A → B sin pasar por «sin sesión») se descartan los avisos de A y se empieza de cero para B.
     effect(() => {
-      if (!this.auth.usuario()) this.avisos.detener();
+      const id = this.usuarioId();
+      untracked(() => {
+        this.avisos.detener();
+        if (id) this.avisos.iniciar();
+      });
     });
     inject(DestroyRef).onDestroy(() => this.avisos.detener());
   }

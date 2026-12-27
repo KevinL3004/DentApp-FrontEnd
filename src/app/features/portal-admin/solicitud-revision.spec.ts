@@ -215,6 +215,20 @@ describe('PortalSolicitudRevision (A1b)', () => {
       expect(navegar).toHaveBeenCalledWith('/portal-admin/solicitudes');
     });
 
+    it('dos aprobaciones seguidas con el mismo contenido: tras el éxito el id de la ficha nueva es otro (concluir())', async () => {
+      agenda.configuracion.mockResolvedValue({ catalogos: { ORIGEN_PACIENTE: [{ id: 'o1', nombre: 'Redes', activo: true }] } });
+      api.aprobar.mockResolvedValue(undefined);
+      await montar();
+      elegir('Ficha del paciente', 2);
+      await asentar(fixture);
+      elegir('Método de verificación', 0);
+      (fixture.componentInstance as unknown as { origen: { setValue(v: string): void } }).origen.setValue('o1');
+      await aprobar();
+      await aprobar();
+      expect(api.aprobar).toHaveBeenCalledTimes(2);
+      expect(api.aprobar.mock.calls[1][1].crearPaciente.id).not.toBe(api.aprobar.mock.calls[0][1].crearPaciente.id);
+    });
+
     it('crear paciente: los orígenes inactivos no se ofrecen', async () => {
       agenda.configuracion.mockResolvedValue({ catalogos: { ORIGEN_PACIENTE: [{ id: 'o1', nombre: 'Redes', activo: true }, { id: 'o2', nombre: 'Viejo', activo: false }] } });
       await montar();

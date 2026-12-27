@@ -1,9 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { AuthService } from '../../core/auth/auth.service';
 import { errorHttp } from '../../../testing/expediente';
 import { asentar, boton, textoDe } from '../../../testing/portal-admin';
 import { PortalAdminService } from '../../core/portal-admin/portal-admin.service';
-import { PasswordTemporalPortalDialogo } from './password-temporal-portal';
+import { Component, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { Router, provideRouter } from '@angular/router';
+import { PasswordTemporalPortalDialogo, configPasswordTemporal } from './password-temporal-portal';
+
+@Component({ template: '' })
+class Vacia {}
 
 const CLAVE = 'Zk7-Mq2-Xp9-Ab4';
 
@@ -31,7 +38,7 @@ describe('PasswordTemporalPortalDialogo (A3)', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
       imports: [PasswordTemporalPortalDialogo],
-      providers: [{ provide: PortalAdminService, useValue: api }, { provide: MAT_DIALOG_DATA, useValue: { cuentaId: 'cta-1' } }],
+      providers: [{ provide: PortalAdminService, useValue: api }, { provide: MAT_DIALOG_DATA, useValue: { cuentaId: 'cta-1' } }, { provide: MatDialogRef, useValue: { close: vi.fn() } }, { provide: AuthService, useValue: { usuario: signal({ id: 'u1' }) } }],
     });
     fixture = TestBed.createComponent(PasswordTemporalPortalDialogo);
     fixture.detectChanges();
@@ -119,5 +126,47 @@ describe('PasswordTemporalPortalDialogo (A3)', () => {
     expect(boton(el(), 'Generar contraseña temporal')!.disabled).toBe(true);
     await generar();
     expect(api.passwordTemporal).toHaveBeenCalledTimes(1);
+  });
+
+  it('avisa de borrar el portapapeles tras entregar la contraseña', async () => {
+    api.passwordTemporal.mockResolvedValue({ passwordTemporal: CLAVE, expiraEn: '2027-01-12T15:00:00.000Z' });
+    metodo(0);
+    await generar();
+    expect(textoDe(el())).toContain('borra el portapapeles');
+  });
+});
+
+describe('PasswordTemporalPortalDialogo: cierre al navegar (cierre de sesión)', () => {
+  it('con la configuración real, el diálogo se cierra al cambiar de ruta y la clave no sobrevive', async () => {
+    TestBed.resetTestingModule();
+    const api = { passwordTemporal: vi.fn().mockResolvedValue({ passwordTemporal: CLAVE, expiraEn: '2027-01-12T15:00:00.000Z' }) };
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'a', component: Vacia }, { path: 'login', component: Vacia }]), { provide: PortalAdminService, useValue: api }, { provide: AuthService, useValue: { usuario: signal({ id: 'u1' }) } }],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/a');
+    const dialogo = TestBed.inject(MatDialog);
+    const ref = dialogo.open(PasswordTemporalPortalDialogo, configPasswordTemporal('cta-1'));
+    expect(dialogo.openDialogs).toHaveLength(1);
+    expect(configPasswordTemporal('cta-1').closeOnNavigation).toBe(true);
+    expect(ref.getState()).toBe(MatDialogState.OPEN);
+    await router.navigateByUrl('/login');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ref.getState()).not.toBe(MatDialogState.OPEN);
+    expect((ref.componentInstance as unknown as { clave(): string }).clave()).toBe('');
+  });
+
+  it('al cerrar sesión (usuario = null) el diálogo se cierra aunque no haya navegación', async () => {
+    TestBed.resetTestingModule();
+    const usuario = signal<{ id: string } | null>({ id: 'u1' });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: PortalAdminService, useValue: {} }, { provide: AuthService, useValue: { usuario } }] });
+    const dialogo = TestBed.inject(MatDialog);
+    const ref = dialogo.open(PasswordTemporalPortalDialogo, configPasswordTemporal('cta-1'));
+    await new Promise((r) => setTimeout(r));
+    expect(ref.getState()).toBe(MatDialogState.OPEN);
+    usuario.set(null);
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ref.getState()).not.toBe(MatDialogState.OPEN);
   });
 });

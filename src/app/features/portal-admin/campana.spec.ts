@@ -12,12 +12,12 @@ const pac = { id: 'p1', nombres: 'Ana', apellidos: 'Pérez' };
 
 describe('Campana (A6)', () => {
   const api = { avisos: vi.fn() };
-  const usuario = signal<{ rol: string } | null>({ rol: 'DOCTOR' });
+  const usuario = signal<{ id: string; rol: string } | null>({ id: 'u1', rol: 'DOCTOR' });
   let fixture: ComponentFixture<Campana>;
   const el = () => fixture.nativeElement as HTMLElement;
 
   async function montar(rol: string | null = 'DOCTOR') {
-    usuario.set(rol ? { rol } : null);
+    usuario.set(rol ? { id: 'u1', rol } : null);
     TestBed.configureTestingModule({ imports: [Campana], providers: [provideRouter([]), { provide: AuthService, useValue: { usuario } }, { provide: PortalAdminService, useValue: api }] });
     fixture = TestBed.createComponent(Campana);
     fixture.detectChanges();
@@ -100,6 +100,40 @@ describe('Campana (A6)', () => {
     await asentar(fixture);
     expect(avisos.datos()).toBeNull();
     expect(avisos.total()).toBe(0);
+  });
+
+  it('cambio directo de identidad A → B: descarta lo de A y vuelve a pedir los avisos de B', async () => {
+    api.avisos.mockResolvedValueOnce(completos()).mockResolvedValueOnce(avisosVacios());
+    await montar('DOCTOR');
+    const avisos = TestBed.inject(AvisosService);
+    expect(avisos.total()).toBeGreaterThan(0);
+    expect(api.avisos).toHaveBeenCalledTimes(1);
+    usuario.set({ id: 'u2', rol: 'ASISTENTE' });
+    fixture.detectChanges();
+    await asentar(fixture);
+    expect(api.avisos).toHaveBeenCalledTimes(2);
+    expect(avisos.total()).toBe(0);
+  });
+
+  it('refrescar el perfil del mismo usuario (objeto nuevo, mismo id) no reinicia el sondeo', async () => {
+    api.avisos.mockResolvedValue(completos());
+    await montar('DOCTOR');
+    usuario.set({ id: 'u1', rol: 'DOCTOR' });
+    fixture.detectChanges();
+    await asentar(fixture);
+    expect(api.avisos).toHaveBeenCalledTimes(1);
+  });
+
+  it('una respuesta de A que llega después del cambio a B no se muestra', async () => {
+    let soltarA!: (a: ReturnType<typeof completos>) => void;
+    api.avisos.mockImplementationOnce(() => new Promise((r) => (soltarA = r))).mockResolvedValueOnce(avisosVacios());
+    await montar('DOCTOR');
+    usuario.set({ id: 'u2', rol: 'DOCTOR' });
+    fixture.detectChanges();
+    await asentar(fixture);
+    soltarA(completos());
+    await asentar(fixture);
+    expect(TestBed.inject(AvisosService).total()).toBe(0);
   });
 
   it('al destruirse detiene el servicio', async () => {

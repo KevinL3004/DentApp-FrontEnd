@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { MetodoVerificacion } from '../../core/portal-admin/portal-admin.models';
-import { esResueltoPorOtro, esperaAdmin429, mensajeAdmin } from '../../core/portal-admin/portal-admin-errores';
+import { esNoEncontradoAdmin, esResueltoPorOtro, esperaAdmin429, mensajeAdmin } from '../../core/portal-admin/portal-admin-errores';
 import { METODOS_VERIFICACION } from '../../core/portal-admin/portal-admin.util';
 import { crearEspera } from '../../core/portal/portal.util';
 import { Aviso } from '../../shared/aviso/aviso';
@@ -126,7 +126,7 @@ export class AccionPortalDialogo {
       this.ref.disableClose = false;
       this.enCurso.set(false);
       const texto = mensajeAdmin(e, { accion: true, limiteAcceso: d.limiteAcceso });
-      if (esResueltoPorOtro(e)) {
+      if (esResueltoPorOtro(e) || esNoEncontradoAdmin(e)) {
         this.ref.close({ recargar: texto });
         return;
       }

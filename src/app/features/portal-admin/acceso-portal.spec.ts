@@ -105,7 +105,7 @@ describe('AccesoPortal (A2)', () => {
       api.accesos.mockResolvedValue([acceso({ cuenta: { id: 'cta-9', nombres: 'Ana', celularParcial: null } })]);
       await montar();
       boton(el(), 'Dar contraseña temporal')!.click();
-      expect(abrir).toHaveBeenCalledWith(PasswordTemporalPortalDialogo, expect.objectContaining({ data: { cuentaId: 'cta-9' } }));
+      expect(abrir).toHaveBeenCalledWith(PasswordTemporalPortalDialogo, expect.objectContaining({ data: { cuentaId: 'cta-9' }, closeOnNavigation: true }));
     });
   });
 

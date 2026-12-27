@@ -29,7 +29,7 @@ const primero = (p: { id: string }[]): string | undefined => p[0]?.id;
 
 /**
  * Agrupa `GET /avisos` para la campana. Las secciones de acceso (borrado, reactivación, cambios de credenciales) son de los
- * gestores; «Accesos fallidos repetidos» y «Actividad inusual» solo del DOCTOR. Comodidad de interfaz: el API ya filtra.
+ * gestores; «Accesos fallidos repetidos» y «Actividad inusual» solo del DOCTOR. El filtro por rol es de la interfaz (no se confía en que el API ya filtre).
  * Sin «leído»: cada aviso desaparece cuando se resuelve.
  */
 export function seccionesAvisos(a: Avisos, permisos: PermisosPortalAdmin): SeccionAviso[] {

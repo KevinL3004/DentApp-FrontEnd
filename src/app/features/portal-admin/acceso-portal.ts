@@ -12,7 +12,7 @@ import { Aviso } from '../../shared/aviso/aviso';
 import { Icon } from '../../shared/state/icon';
 import { State } from '../../shared/state/state';
 import { AccionPortalDialogo, DatosAccionPortal, ResultadoAccionPortal } from './accion-dialogo';
-import { DatosPasswordTemporalPortal, PasswordTemporalPortalDialogo } from './password-temporal-portal';
+import { DatosPasswordTemporalPortal, PasswordTemporalPortalDialogo, configPasswordTemporal } from './password-temporal-portal';
 
 /**
  * A2. Bloque «Acceso al portal» de la pestaña Datos: accesos vigentes de esta clínica. Todo el personal los ve; revocar, reactivar y la
@@ -157,6 +157,6 @@ export class AccesoPortal {
   }
 
   protected passwordTemporal(cuentaId: string): void {
-    this.dialogo.open<PasswordTemporalPortalDialogo, DatosPasswordTemporalPortal>(PasswordTemporalPortalDialogo, { maxWidth: '560px', data: { cuentaId } });
+    this.dialogo.open<PasswordTemporalPortalDialogo, DatosPasswordTemporalPortal>(PasswordTemporalPortalDialogo, configPasswordTemporal(cuentaId));
   }
 }

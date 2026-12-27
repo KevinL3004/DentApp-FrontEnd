@@ -1,7 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { MetodoVerificacion } from '../../core/portal-admin/portal-admin.models';
 import { esperaAdmin429, mensajeAdmin } from '../../core/portal-admin/portal-admin-errores';
@@ -12,6 +16,9 @@ import { Aviso } from '../../shared/aviso/aviso';
 import { Campo } from '../../shared/campo/campo';
 import { Icon } from '../../shared/state/icon';
 import { copiar } from '../../shared/util/portapapeles';
+
+/** Configuración con la que se abre el diálogo: la contraseña no sobrevive a una navegación (cierre de sesión, cambio de ruta). */
+export const configPasswordTemporal = (cuentaId: string) => ({ maxWidth: '560px', closeOnNavigation: true, data: { cuentaId } });
 
 export interface DatosPasswordTemporalPortal {
   cuentaId: string;
@@ -69,6 +76,7 @@ export interface DatosPasswordTemporalPortal {
           <span role="status">{{ anuncio() }}</span>
         </div>
         <p>Dísela al paciente por teléfono o en persona. Caduca el {{ vence() }}. No se volverá a mostrar.</p>
+        <p>Cuando la entregues, borra el portapapeles (copia cualquier otro texto). Se borra solo a los 60 segundos.</p>
         <dentapp-aviso kind="warning" rol="note">Si cierras esta ventana sin copiarla, tendrás que generar otra.</dentapp-aviso>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
@@ -80,6 +88,9 @@ export interface DatosPasswordTemporalPortal {
 export class PasswordTemporalPortalDialogo {
   private readonly datos = inject<DatosPasswordTemporalPortal>(MAT_DIALOG_DATA);
   private readonly servicio = inject(PortalAdminService);
+  private readonly ref = inject(MatDialogRef<PasswordTemporalPortalDialogo>);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly titulo = viewChild.required<ElementRef<HTMLElement>>('titulo');
   private readonly boton = viewChild<ElementRef<HTMLElement>>('copiarBoton');
 
@@ -97,6 +108,12 @@ export class PasswordTemporalPortalDialogo {
   private temporizadorFoco: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // `closeOnNavigation` de Material solo reacciona a atrás/adelante del historial, no a `Router.navigate`: el cierre de sesión
+    // y cualquier cambio de ruta cierran el diálogo de forma explícita para que la contraseña no sobreviva.
+    this.router.events.pipe(filter((e) => e instanceof NavigationStart), takeUntilDestroyed()).subscribe(() => this.ref.close());
+    effect(() => {
+      if (!this.auth.usuario()) this.ref.close();
+    });
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.temporizadorFoco);
       this.clave.set('');

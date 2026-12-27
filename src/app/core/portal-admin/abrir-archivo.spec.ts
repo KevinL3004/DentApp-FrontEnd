@@ -33,6 +33,13 @@ describe('abrirUrlArchivo', () => {
     expect(ventana.location.replace).toHaveBeenCalledWith('http://localhost:9000/c');
   });
 
+  it('si ya no está vigente tras el await (sesión o diálogo cerrados), no navega, cierra la ventana y no devuelve enlace', async () => {
+    const r = await abrirUrlArchivo(async () => ({ url: 'https://almacen.test/c?firma=1' }), false, () => false);
+    expect(r).toBeNull();
+    expect(ventana.location.replace).not.toHaveBeenCalled();
+    expect(ventana.close).toHaveBeenCalled();
+  });
+
   it('si la API falla cierra la ventana y propaga el error', async () => {
     await expect(abrirUrlArchivo(() => Promise.reject(new Error('x')), false)).rejects.toThrow('x');
     expect(ventana.close).toHaveBeenCalled();
