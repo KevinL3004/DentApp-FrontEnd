@@ -160,3 +160,7 @@ table.tabla tbody tr { min-block-size: 56px; }
 .mdc-button dentapp-icon, .mdc-button--outlined dentapp-icon { margin-inline-end: var(--dentapp-space-2); inline-size: 1.25rem; block-size: 1.25rem; }
 .chip { margin-inline-start: var(--dentapp-space-1); }
 .chips .chip { margin-inline-start: 0; }
+
+/* Campana de avisos del personal: panel de pantalla completa en 360 px (portal.md §A6). */
+.campana-panel.mat-mdc-menu-panel { max-inline-size: min(420px, 100vw - 16px); min-inline-size: min(320px, 100vw - 16px); }
+@media (max-width: 599px) { .campana-panel.mat-mdc-menu-panel { min-inline-size: calc(100vw - 16px); max-inline-size: calc(100vw - 16px); } }

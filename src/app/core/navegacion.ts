@@ -18,3 +18,11 @@ export function enlacesMenu(rol: Rol | undefined): EnlaceMenu[] {
   if (rol === 'DOCTOR') lista.push({ ruta: '/administracion/bitacora', texto: 'Bitácora', exacto: false });
   return lista;
 }
+
+/**
+ * Entrada «Portal» del menú: administración del portal de pacientes. La ven los tres roles (la ASISTENTE solo lee solicitudes y valida
+ * comprobantes; configuración y borrado quedan tras `rolGuard`). Va aparte de `enlacesMenu` para no alterar esa lista.
+ */
+export function enlacePortalAdmin(rol: Rol | undefined): EnlaceMenu[] {
+  return rol ? [{ ruta: '/portal-admin', texto: 'Portal', exacto: false }] : [];
+}

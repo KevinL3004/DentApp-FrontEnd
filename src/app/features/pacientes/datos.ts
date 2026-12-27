@@ -17,6 +17,7 @@ import { Campo } from '../../shared/campo/campo';
 import { Confirmar } from '../../shared/dialogos/confirmar';
 import { fechaDeIsoLocal, hoyLocal } from '../../shared/util/fechas';
 import { ConCambios, protegerSalida } from '../administracion/agenda/sin-guardar.guard';
+import { AccesoPortal } from '../portal-admin/acceso-portal';
 import { FotoPaciente } from './foto-paciente';
 import { State } from '../../shared/state/state';
 
@@ -38,7 +39,7 @@ interface TutorForm {
 /** Pestaña «Datos»: perfil, tutores y foto. Cada pantalla de edición conserva lo escrito ante 409. */
 @Component({
   selector: 'dentapp-datos-paciente',
-  imports: [FormsModule, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatSelectModule, RouterLink, Aviso, Campo, FotoPaciente, State],
+  imports: [FormsModule, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatSelectModule, RouterLink, Aviso, Campo, FotoPaciente, State, AccesoPortal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
@@ -210,6 +211,8 @@ interface TutorForm {
           </form>
         }
       </section>
+
+      <dentapp-acceso-portal [pacienteId]="p.paciente.id" />
     } @else {
       <dentapp-state kind="loading" message="Cargando…" />
     }
