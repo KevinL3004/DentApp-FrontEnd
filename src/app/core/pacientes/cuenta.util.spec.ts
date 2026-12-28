@@ -1,4 +1,4 @@
-import { accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, instantePago, restaAlSaldo, textoEstadoMovimiento, urlComprobanteSegura, validarAbono, validarComprobante } from './cuenta.util';
+import { accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, instantePago, restaAlSaldo, textoEstadoMovimiento, textoEstadoMostrado, urlComprobanteSegura, validarAbono, validarComprobante } from './cuenta.util';
 import { permisosPlan } from './plan.util';
 
 const ok = { monto: '100.00', fecha: '2026-12-24', medio: 'EFECTIVO' as const, referencia: '' };
@@ -44,6 +44,24 @@ describe('movimientos', () => {
     expect(conceptoMovimiento({ tipo: 'CARGO', cargoTipo: 'NUEVO' })).toBe('Cargo · NUEVO');
     expect(textoEstadoMovimiento('APLICADO_COMO_ABONO')).toBe('Aplicado como abono');
     expect(textoEstadoMovimiento('RARO')).toBe('RARO');
+  });
+  it('un cargo PENDIENTE cubierto por completo con abono se muestra «Cubierto»; si es parcial o no hay cobertura sigue «Pendiente»', () => {
+    const cargo = (extra: object = {}) => ({ tipo: 'CARGO' as const, estado: 'PENDIENTE', monto: '200.00', ...extra });
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '200.00' }))).toBe('Cubierto');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '250.00' }))).toBe('Cubierto');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '50.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo())).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: 'raro' }))).toBe('Pendiente');
+    // cobertura nula, monto en cero o decimales inválidos: nunca «Cubierto»
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '0.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ monto: '0.00', cubiertoPorAbono: '0.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ monto: '0.00', cubiertoPorAbono: '50.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '199.995' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: 'abc' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ monto: 'abc', cubiertoPorAbono: '200.00' }))).toBe('Pendiente');
+    // solo cambia PENDIENTE: el resto de estados mantiene su texto
+    expect(textoEstadoMostrado(cargo({ estado: 'PAGADO', cubiertoPorAbono: '200.00' }))).toBe('Pagado');
+    expect(textoEstadoMostrado({ tipo: 'PAGO', estado: 'VIGENTE', monto: '200.00', cubiertoPorAbono: '200.00' })).toBe('Vigente');
   });
   it('pagos y abonos restan', () => {
     expect(restaAlSaldo({ tipo: 'CARGO' })).toBe(false);

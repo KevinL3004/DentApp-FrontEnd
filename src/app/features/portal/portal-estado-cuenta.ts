@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { crearCarga } from '../../core/portal/carga';
-import { conceptoMovimiento, restaAlSaldo, textoEstadoMovimiento } from '../../core/pacientes/cuenta.util';
+import { conceptoMovimiento, restaAlSaldo, textoEstadoMostrado } from '../../core/pacientes/cuenta.util';
 import { textoSaldo } from '../../core/pacientes/expediente.util';
 import { Movimiento } from '../../core/pacientes/plan.models';
 import { centavosConSigno, dineroApi, dineroHablado } from '../../core/pacientes/plan.util';
@@ -50,7 +50,7 @@ export const visibleParaPaciente = (m: Pick<Movimiento, 'estado'>): boolean => m
                   @if (m.cubiertoPorAbono) { <span class="nota">Cubierto con abono ({{ dinero(m.cubiertoPorAbono) }})</span> }
                   @if (m.estado === 'RETENIDO') { <span class="nota">La reserva no se devuelve si cancelas o no asistes.</span> }
                 </td>
-                <td data-etiqueta="Estado">{{ estadoTexto(m.estado) }}</td>
+                <td data-etiqueta="Estado">{{ estadoTexto(m) }}</td>
                 <td class="num" data-etiqueta="Monto" [attr.aria-label]="'Monto: ' + hablado(monto(m))">{{ dinero(monto(m)) }}</td>
                 <td class="num" data-etiqueta="Saldo acumulado" [attr.aria-label]="'Saldo acumulado: ' + hablado(m.saldoAcumulado)">{{ dinero(m.saldoAcumulado) }}</td>
               </tr>
@@ -74,7 +74,7 @@ export class PortalEstadoCuenta {
   protected readonly dinero = dineroApi;
   protected readonly hablado = dineroHablado;
   protected readonly concepto = conceptoMovimiento;
-  protected readonly estadoTexto = textoEstadoMovimiento;
+  protected readonly estadoTexto = textoEstadoMostrado;
   /** Los pagos y abonos restan: el API los entrega positivos y se muestran con «−». */
   protected readonly monto = (m: Movimiento): string => (restaAlSaldo(m) ? '-' + m.monto : m.monto);
 

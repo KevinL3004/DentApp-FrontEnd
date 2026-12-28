@@ -86,6 +86,22 @@ describe('CuentaPaciente', () => {
     expect(el.querySelector('caption')?.textContent).toContain('Movimientos de cuenta');
   });
 
+  it('un cargo cubierto por completo con abono dice «Cubierto» y no «Pendiente»', async () => {
+    const c = cuenta();
+    c.movimientos[0].cubiertoPorAbono = '200.00';
+    const { el } = await crear('DOCTOR', c);
+    const cargo = el.querySelector('tbody tr')!;
+    expect(cargo.textContent).toContain('Cubierto con abono');
+    expect(cargo.querySelector('[data-etiqueta="Estado"]')?.textContent?.trim()).toBe('Cubierto');
+  });
+
+  it('un cargo con cobertura parcial de abono sigue «Pendiente»', async () => {
+    const c = cuenta();
+    c.movimientos[0].cubiertoPorAbono = '50.00';
+    const { el } = await crear('DOCTOR', c);
+    expect(el.querySelector('tbody tr [data-etiqueta="Estado"]')?.textContent?.trim()).toBe('Pendiente');
+  });
+
   it('vacío, error con reintento y a favor', async () => {
     const v = await crear('DOCTOR', cuenta({ movimientos: [], saldo: '0.00', retenido: undefined }));
     expect(texto(v.el)).toContain('Todavía no hay movimientos.');

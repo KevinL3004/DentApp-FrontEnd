@@ -22,6 +22,8 @@
 .nav__enlace { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: var(--dentapp-space-3); color: var(--dentapp-ink); text-decoration: none; border-block-end: 3px solid transparent; }
 .nav__enlace.activo { border-block-end-color: var(--dentapp-primary); font-weight: 500; background: var(--dentapp-primary-container); }
 .cuenta dentapp-icon { margin-inline-end: var(--dentapp-space-2); }
+/* Un nombre largo se recorta con «…» en vez de empujar la campana fuera de la pantalla. */
+.cuenta__nombre { display: inline-block; max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 
 .brand span { font-weight: 400; color: var(--dentapp-primary); }
 

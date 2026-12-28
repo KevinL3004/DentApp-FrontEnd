@@ -30,7 +30,8 @@ export class App {
   private readonly dialogo = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
-  protected readonly ancho = toSignal(inject(BreakpointObserver).observe('(min-width: 768px)').pipe(map((r) => r.matches)), { initialValue: true });
+  /** Menú completo en la barra solo cuando cabe (DOCTOR tiene 7 enlaces); por debajo, menú colapsado. */
+  protected readonly ancho = toSignal(inject(BreakpointObserver).observe('(min-width: 1200px)').pipe(map((r) => r.matches)), { initialValue: true });
 
   /** El portal del paciente (`/portal/*`, `/p/*`) tiene su propia sesión y su propio encabezado: aquí no se muestra nada del personal. */
   private readonly urlActual = toSignal(

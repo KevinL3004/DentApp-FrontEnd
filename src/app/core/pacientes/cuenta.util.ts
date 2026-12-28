@@ -1,6 +1,6 @@
 import { isDevMode } from '@angular/core';
 import { diasEntre, instanteLocal, partesLocales } from '../../shared/util/fechas';
-import { parsearMonto, TEXTO_ERROR_MONTO } from '../../shared/util/moneda';
+import { centavosDeApi, parsearMonto, TEXTO_ERROR_MONTO } from '../../shared/util/moneda';
 import { MAX_PAGO_CENTAVOS } from './plan.util';
 import { MedioPago, Movimiento } from './plan.models';
 import { PermisosPlan } from './plan.util';
@@ -43,6 +43,20 @@ export function conceptoMovimiento(m: Pick<Movimiento, 'tipo' | 'cargoTipo'>): s
 }
 
 export const textoEstadoMovimiento = (estado: string): string => ESTADO[estado] ?? estado;
+
+/**
+ * Texto de la columna «Estado». El API reparte el crédito libre a los cargos vigentes sin cambiar su estado (sigue PENDIENTE): si ese
+ * crédito cubre todo el cargo, mostrar «Pendiente» junto a «Cubierto con abono» contradice. Solo es presentación; el API no cambia.
+ * Con cobertura parcial el estado real sigue siendo «Pendiente».
+ */
+export function textoEstadoMostrado(m: Pick<Movimiento, 'tipo' | 'estado' | 'monto' | 'cubiertoPorAbono'>): string {
+  if (m.tipo === 'CARGO' && m.estado === 'PENDIENTE' && m.cubiertoPorAbono) {
+    const cubierto = centavosDeApi(m.cubiertoPorAbono);
+    const monto = centavosDeApi(m.monto);
+    if (cubierto !== null && monto !== null && monto > 0 && cubierto >= monto) return 'Cubierto';
+  }
+  return textoEstadoMovimiento(m.estado);
+}
 
 /** Los pagos y abonos restan: se muestran con signo menos (el API los envía positivos). */
 export const restaAlSaldo = (m: Pick<Movimiento, 'tipo'>): boolean => m.tipo !== 'CARGO';
