@@ -10,13 +10,15 @@ import { permisosPortalAdmin } from '../../core/portal-admin/portal-admin.util';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; max-inline-size: 960px; }
-    nav { display: flex; flex-wrap: wrap; gap: var(--dentapp-space-1) var(--dentapp-space-4); margin-block-end: var(--dentapp-space-4); border-block-end: 1px solid var(--dentapp-divider); }
-    nav a { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: var(--dentapp-space-1); color: var(--dentapp-ink-muted); text-decoration: none; border-block-end: 3px solid transparent; }
+    /* Una sola fila: si no cabe (360 px) se desplaza dentro de la navegación, sin partirse en dos líneas ni ensanchar la página.
+       El relleno de 6 px (> anillo de foco: 3 px + 2 px de separación) evita que el overflow recorte el foco; el margen negativo lo compensa. */
+    nav { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-padding-inline: 6px; padding: 6px; margin: -6px -6px calc(var(--dentapp-space-4) - 6px); gap: var(--dentapp-space-1) var(--dentapp-space-4); border-block-end: 1px solid var(--dentapp-divider); }
+    nav a { display: inline-flex; flex: none; align-items: center; min-block-size: 44px; padding-inline: var(--dentapp-space-1); color: var(--dentapp-ink-muted); text-decoration: none; white-space: nowrap; border-block-end: 3px solid transparent; }
     nav a.activo { color: var(--dentapp-primary); border-block-end-color: var(--dentapp-primary); font-weight: 500; }
     nav a:focus-visible { outline: 3px solid var(--dentapp-focus); outline-offset: 2px; }
   `,
   template: `
-    <nav aria-label="Portal de pacientes">
+    <nav aria-label="Portal de pacientes" (focusin)="mostrarFoco($event)">
       @for (e of enlaces(); track e.ruta) {
         <a [routerLink]="e.ruta" routerLinkActive="activo" ariaCurrentWhenActive="page">{{ e.texto }}</a>
       }
@@ -35,4 +37,9 @@ export class PortalAdminShell {
       ...(p.configurar ? [{ ruta: 'configuracion', texto: 'Configuración del portal' }] : []),
     ];
   });
+
+  /** El navegador no desplaza el contenedor si el enlace enfocado está parcialmente visible: se trae a la vista para que el foco no quede tapado. */
+  protected mostrarFoco(e: FocusEvent): void {
+    (e.target as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
 }
