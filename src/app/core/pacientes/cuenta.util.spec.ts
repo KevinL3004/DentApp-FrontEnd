@@ -52,6 +52,13 @@ describe('movimientos', () => {
     expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '50.00' }))).toBe('Pendiente');
     expect(textoEstadoMostrado(cargo())).toBe('Pendiente');
     expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: 'raro' }))).toBe('Pendiente');
+    // cobertura nula, monto en cero o decimales inválidos: nunca «Cubierto»
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '0.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ monto: '0.00', cubiertoPorAbono: '0.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ monto: '0.00', cubiertoPorAbono: '50.00' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: '199.995' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ cubiertoPorAbono: 'abc' }))).toBe('Pendiente');
+    expect(textoEstadoMostrado(cargo({ monto: 'abc', cubiertoPorAbono: '200.00' }))).toBe('Pendiente');
     // solo cambia PENDIENTE: el resto de estados mantiene su texto
     expect(textoEstadoMostrado(cargo({ estado: 'PAGADO', cubiertoPorAbono: '200.00' }))).toBe('Pagado');
     expect(textoEstadoMostrado({ tipo: 'PAGO', estado: 'VIGENTE', monto: '200.00', cubiertoPorAbono: '200.00' })).toBe('Vigente');

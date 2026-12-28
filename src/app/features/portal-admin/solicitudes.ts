@@ -26,8 +26,10 @@ const VACIO: Record<EstadoSolicitud, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
-    /* Una sola fila: si no cabe (360 px) se desplaza dentro del grupo, sin partirse en dos líneas ni ensanchar la página. */
-    mat-button-toggle-group { margin-block-end: var(--dentapp-space-4); flex-wrap: nowrap; max-inline-size: 100%; overflow-x: auto; }
+    /* Una sola fila: si no cabe (360 px) se desplaza dentro del contenedor, sin partirse en dos líneas ni ensanchar la página.
+       El relleno de 6 px (> anillo de foco: 3 px + 2 px de separación) evita que el overflow recorte el foco; el margen negativo lo compensa. */
+    .filtro { overflow-x: auto; scroll-padding-inline: 6px; padding: 6px; margin: -6px -6px calc(var(--dentapp-space-4) - 6px); }
+    mat-button-toggle-group { flex-wrap: nowrap; inline-size: max-content; }
     mat-button-toggle { flex: none; }
     dentapp-aviso { margin-block-end: var(--dentapp-space-3); }
     .marcas { display: flex; flex-wrap: wrap; gap: var(--dentapp-space-1); }
@@ -39,9 +41,11 @@ const VACIO: Record<EstadoSolicitud, string> = {
     @if (!permisos().resolverAccesos) {
       <dentapp-aviso kind="info" rol="note">Solo el doctor o la encargada pueden aprobar o denegar. Puedes llamar al paciente.</dentapp-aviso>
     }
-    <mat-button-toggle-group aria-label="Filtrar por estado" [value]="filtro()" (change)="elegir($event.value)">
-      @for (e of estados; track e) { <mat-button-toggle [value]="e">{{ textoEstado[e] }}</mat-button-toggle> }
-    </mat-button-toggle-group>
+    <div class="filtro" (focusin)="mostrarFoco($event)">
+      <mat-button-toggle-group aria-label="Filtrar por estado" [value]="filtro()" (change)="elegir($event.value)">
+        @for (e of estados; track e) { <mat-button-toggle [value]="e">{{ textoEstado[e] }}</mat-button-toggle> }
+      </mat-button-toggle-group>
+    </div>
     <p class="sr-only" role="status" aria-live="polite">{{ resumen() }}</p>
 
     @switch (carga.estado()) {
@@ -102,6 +106,11 @@ export class PortalSolicitudes {
 
   constructor() {
     void this.carga.cargar();
+  }
+
+  /** El navegador no desplaza el contenedor si el botón enfocado está parcialmente visible: se trae a la vista para que el foco no quede tapado. */
+  protected mostrarFoco(e: FocusEvent): void {
+    (e.target as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   protected elegir(estado: EstadoSolicitud): void {

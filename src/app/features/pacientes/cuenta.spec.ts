@@ -86,19 +86,20 @@ describe('CuentaPaciente', () => {
     expect(el.querySelector('caption')?.textContent).toContain('Movimientos de cuenta');
   });
 
-  it('un cargo cubierto por completo con abono dice «Cubierto» y no «Pendiente»; si la cobertura es parcial sigue «Pendiente»', async () => {
+  it('un cargo cubierto por completo con abono dice «Cubierto» y no «Pendiente»', async () => {
     const c = cuenta();
     c.movimientos[0].cubiertoPorAbono = '200.00';
     const { el } = await crear('DOCTOR', c);
     const cargo = el.querySelector('tbody tr')!;
     expect(cargo.textContent).toContain('Cubierto con abono');
     expect(cargo.querySelector('[data-etiqueta="Estado"]')?.textContent?.trim()).toBe('Cubierto');
-    document.querySelectorAll('dentapp-cuenta-paciente').forEach((n) => n.remove());
-    TestBed.resetTestingModule();
-    const p = cuenta();
-    p.movimientos[0].cubiertoPorAbono = '50.00';
-    const parcial = await crear('DOCTOR', p);
-    expect(parcial.el.querySelector('tbody tr [data-etiqueta="Estado"]')?.textContent?.trim()).toBe('Pendiente');
+  });
+
+  it('un cargo con cobertura parcial de abono sigue «Pendiente»', async () => {
+    const c = cuenta();
+    c.movimientos[0].cubiertoPorAbono = '50.00';
+    const { el } = await crear('DOCTOR', c);
+    expect(el.querySelector('tbody tr [data-etiqueta="Estado"]')?.textContent?.trim()).toBe('Pendiente');
   });
 
   it('vacío, error con reintento y a favor', async () => {

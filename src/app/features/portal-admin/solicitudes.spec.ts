@@ -42,6 +42,16 @@ describe('PortalSolicitudes (A1)', () => {
     await asentar(fixture);
   });
 
+  it('al enfocar un botón del filtro lo trae a la vista (el contenedor tiene scroll interno a 360 px)', async () => {
+    api.solicitudes.mockResolvedValue([]);
+    await montar();
+    const boton4 = el().querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[3];
+    const espia = vi.fn();
+    boton4.scrollIntoView = espia;
+    boton4.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(espia).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
   it('vacío: dice que no hay solicitudes pendientes', async () => {
     api.solicitudes.mockResolvedValue([]);
     await montar();
