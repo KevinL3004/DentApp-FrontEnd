@@ -20,7 +20,7 @@
           <button mat-icon-button type="button" aria-label="Menú de navegación" [matMenuTriggerFor]="menuNav"><dentapp-icon name="menu" /></button>
         }
         @if (ancho()) {
-          <button mat-button type="button" class="cuenta" [matMenuTriggerFor]="menuUsuario"><dentapp-icon name="account_circle" /> {{ auth.usuario()?.nombre }}</button>
+          <button mat-button type="button" class="cuenta" [matMenuTriggerFor]="menuUsuario"><dentapp-icon name="account_circle" /> <span class="cuenta__nombre">{{ auth.usuario()?.nombre }}</span></button>
         } @else {
           <button mat-icon-button type="button" [attr.aria-label]="'Menú de ' + auth.usuario()?.nombre" [matMenuTriggerFor]="menuUsuario"><dentapp-icon name="account_circle" /></button>
         }

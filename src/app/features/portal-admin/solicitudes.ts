@@ -26,7 +26,9 @@ const VACIO: Record<EstadoSolicitud, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; }
-    mat-button-toggle-group { margin-block-end: var(--dentapp-space-4); flex-wrap: wrap; }
+    /* Una sola fila: si no cabe (360 px) se desplaza dentro del grupo, sin partirse en dos líneas ni ensanchar la página. */
+    mat-button-toggle-group { margin-block-end: var(--dentapp-space-4); flex-wrap: nowrap; max-inline-size: 100%; overflow-x: auto; }
+    mat-button-toggle { flex: none; }
     dentapp-aviso { margin-block-end: var(--dentapp-space-3); }
     .marcas { display: flex; flex-wrap: wrap; gap: var(--dentapp-space-1); }
     .accion-celda { text-align: end; }

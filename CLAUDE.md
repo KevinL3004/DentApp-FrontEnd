@@ -131,6 +131,10 @@ Render Static Site (`render.yaml`: reescritura SPA a `index.html`, CSP estricta 
 - Tokens en `styles.scss`: `--dentapp-*` definidos con `light-dark(claro, oscuro)`; `color-scheme: light dark` en `html` y `html[data-tema='claro'|'oscuro']` lo fuerza. `mat.theme` con `theme-type: color-scheme` y los roles `--mat-sys-*` se enlazan a los tokens. Primario: `#0B7480` claro, `#5CC0CD` oscuro; fondo `#F4F8F8` / `#0D1B1F`; superficie `#FFFFFF` / `#14262B`. Estado nunca solo por color; texto sobre avisos siempre `ink`.
 - Nombres semánticos alias: `--dentapp-text`, `--dentapp-text-muted`, `--dentapp-border-control`, `--dentapp-surface-alt` (= `primary-container`).
 
+## Encabezado y estado de cuenta (L4 QA)
+- El menú completo del encabezado del personal solo se muestra desde 1200 px (`app.ts`, `BreakpointObserver`); por debajo, menú colapsado. DOCTOR tiene 7 enlaces y a 768 px desbordaba. El nombre del usuario se recorta con «…» (`.cuenta__nombre`). El filtro de estado de `portal-admin/solicitudes` es una sola fila con scroll interno a 360 px.
+- Estado de cuenta: el API reparte el crédito libre a cargos PENDIENTES sin cambiar su estado (`cubiertoPorAbono`); la UI muestra «Cubierto» (`textoEstadoMostrado`) solo si `cubiertoPorAbono >= monto`; parcial sigue «Pendiente». Es presentación; el estado del API no cambia.
+
 ## Mantener el contexto
 Cuando se tome una decisión de producto o arquitectura (nueva pantalla o módulo, cambio de stack, regla de negocio, versión fijada), actualiza este `CLAUDE.md` en el mismo commit que la implementa. Si la decisión afecta al backend o al móvil, actualiza también el `CLAUDE.md` de ese repo. Mantenlo corto: lo que se deduce del código no va aquí.
 

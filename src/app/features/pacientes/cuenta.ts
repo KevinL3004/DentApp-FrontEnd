@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 import { CuentaService } from '../../core/pacientes/cuenta.service';
 import {
-  ACCESO_CUENTA, AccionesPago, accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, movimientoAnulado, restaAlSaldo, textoEstadoMovimiento, urlComprobanteSegura, validarComprobante,
+  ACCESO_CUENTA, AccionesPago, accionesPago, clavesMovimientos, conceptoMovimiento, hayAccionesPago, movimientoAnulado, restaAlSaldo, textoEstadoMostrado, urlComprobanteSegura, validarComprobante,
 } from '../../core/pacientes/cuenta.util';
 import { mensajeErrorCuenta } from '../../core/pacientes/errores-plan';
 import { ExpedienteStore } from '../../core/pacientes/expediente.store';
@@ -107,7 +107,7 @@ export function textoSaldoCuenta(saldo: string): string {
                         @if (mo.anulacion) { <span class="nota">Motivo de la anulación: {{ mo.anulacion }}</span> }
                       }
                     </td>
-                    <td data-etiqueta="Estado">{{ estadoTexto(m.estado) }}</td>
+                    <td data-etiqueta="Estado">{{ estadoTexto(m) }}</td>
                     <td class="num monto" data-etiqueta="Monto" [attr.aria-label]="'Monto: ' + hablado(m)">{{ monto(m) }}</td>
                     <td class="num" data-etiqueta="Saldo acumulado" [attr.aria-label]="'Saldo acumulado: ' + habladoSaldo(m)">{{ dinero(m.saldoAcumulado) }}</td>
                     @if (hayAcciones()) {
@@ -166,7 +166,7 @@ export class CuentaPaciente {
   protected readonly fecha = fechaCorta;
   protected readonly dinero = dineroApi;
   protected readonly concepto = conceptoMovimiento;
-  protected readonly estadoTexto = textoEstadoMovimiento;
+  protected readonly estadoTexto = textoEstadoMostrado;
   protected readonly anulado = movimientoAnulado;
   private pedido = 0;
 
