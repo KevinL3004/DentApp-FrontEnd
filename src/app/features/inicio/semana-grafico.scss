@@ -1,0 +1,17 @@
+/* Gráfico semanal (HTML/CSS, sin librerías) */
+.grafico { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--dentapp-space-2); align-items: end; }
+.col { display: flex; flex-direction: column; align-items: center; gap: var(--dentapp-space-1); }
+.col__n { font-weight: 500; font-variant-numeric: tabular-nums; }
+.col__pista { display: flex; align-items: flex-end; justify-content: center; inline-size: 100%; block-size: 8rem; }
+.col__barra { inline-size: min(100%, 2.5rem); min-block-size: 4px; box-sizing: border-box; background: var(--dentapp-primary-container); border: 1px solid var(--dentapp-primary); border-radius: var(--dentapp-radius-sm) var(--dentapp-radius-sm) 0 0; }
+.col--hoy .col__barra { background: var(--dentapp-primary); border-width: 2px; }
+.col__dia { font-size: 0.875rem; line-height: 1.25rem; color: var(--dentapp-ink-muted); }
+.col--hoy .col__dia { color: var(--dentapp-ink); font-weight: 500; }
+.btn-tabla { margin-block-start: var(--dentapp-space-3); margin-inline-start: calc(-1 * var(--dentapp-space-3)); }
+.tabla { inline-size: 100%; border-collapse: collapse; margin-block-start: var(--dentapp-space-2); }
+.tabla caption { text-align: start; color: var(--dentapp-ink-muted); padding-block-end: var(--dentapp-space-2); }
+.tabla th, .tabla td { text-align: start; padding: var(--dentapp-space-2) var(--dentapp-space-3); border-block-end: 1px solid var(--dentapp-divider); font-weight: 400; }
+.tabla thead th { font-weight: 500; }
+.tabla td { font-variant-numeric: tabular-nums; }
+
+.vacio { display: flex; align-items: center; gap: var(--dentapp-space-2); margin: var(--dentapp-space-2) 0 0; color: var(--dentapp-ink-muted); }

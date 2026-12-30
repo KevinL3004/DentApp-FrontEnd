@@ -1,0 +1,11 @@
+ul { margin: 0; padding: 0; list-style: none; }
+/* Pendientes */
+.filas { display: flex; flex-direction: column; gap: var(--dentapp-space-2); }
+.fila { display: flex; align-items: center; justify-content: space-between; gap: var(--dentapp-space-3); min-block-size: 48px; box-sizing: border-box; padding: var(--dentapp-space-2) var(--dentapp-space-3); border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); color: var(--dentapp-ink); text-decoration: none; }
+a.fila:hover { background: var(--dentapp-primary-container); border-color: var(--dentapp-primary); }
+.fila__texto { display: flex; flex-direction: column; min-inline-size: 0; overflow-wrap: anywhere; }
+.fila__nota { color: var(--dentapp-ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
+.contador { flex: none; min-inline-size: 2rem; padding: 2px var(--dentapp-space-2); border-radius: var(--dentapp-radius-sm); background: var(--dentapp-primary-container); border: 1px solid var(--dentapp-primary); text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+.al-dia { display: inline-flex; align-items: center; gap: var(--dentapp-space-1); flex: none; color: var(--dentapp-ink-muted); }
+.al-dia dentapp-icon { color: var(--dentapp-success); inline-size: 1.25rem; block-size: 1.25rem; }
+.fila--al-dia .fila__texto { color: var(--dentapp-ink-muted); }

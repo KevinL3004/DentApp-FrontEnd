@@ -1,0 +1,24 @@
+<div class="grafico" role="img" [attr.aria-label]="resumen()">
+  @for (b of barras(); track b.fecha) {
+    <div class="col" [class.col--hoy]="b.esHoy">
+      <span class="col__n">{{ b.citas }}</span>
+      <div class="col__pista"><div class="col__barra" [style.height.%]="b.alto"></div></div>
+      <span class="col__dia">{{ b.esHoy ? 'hoy' : b.etiqueta }}</span>
+    </div>
+  }
+</div>
+@if (vacia()) {
+  <p class="vacio">Sin citas esta semana.</p>
+}
+<button type="button" matButton="text" class="btn-tabla" [attr.aria-expanded]="verTabla()" aria-controls="tabla-semana" (click)="verTabla.set(!verTabla())">
+  {{ verTabla() ? 'Ocultar tabla' : 'Ver como tabla' }}
+</button>
+<table id="tabla-semana" class="tabla" [class.sr-only]="!verTabla()">
+  <caption>Citas por día de la semana</caption>
+  <thead><tr><th scope="col">Día</th><th scope="col">Citas</th></tr></thead>
+  <tbody>
+    @for (b of barras(); track b.fecha) {
+      <tr><th scope="row">{{ b.nombre }}{{ b.esHoy ? ' (hoy)' : '' }}</th><td>{{ b.citas }}</td></tr>
+    }
+  </tbody>
+</table>
