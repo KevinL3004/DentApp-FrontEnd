@@ -35,7 +35,7 @@
     </header>
   }
   <main id="contenido" tabindex="-1" [class.main--acceso]="!mostrarMenu()">
-    @if (auth.cargando() && !esLegal()) {
+    @if (auth.cargando() && !esPublicaSinSesion()) {
       <dentapp-state kind="loading" message="Cargando…" />
     }
     <router-outlet />

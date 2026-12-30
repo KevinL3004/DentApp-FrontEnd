@@ -45,8 +45,20 @@ describe('MfaVerificar', () => {
     auth.verificarMfa.mockResolvedValue(undefined);
     const f = crear();
     await enviar(f, '123 456');
-    expect(auth.verificarMfa).toHaveBeenCalledWith({ codigo: '123456' });
+    expect(auth.verificarMfa).toHaveBeenCalledWith({ codigo: '123456' }, true);
     expect(navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('«Confiar en este dispositivo» viene marcada y, si se desmarca, se envía false', async () => {
+    auth.verificarMfa.mockResolvedValue(undefined);
+    const f = crear();
+    const caja = el(f).querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(caja.checked).toBe(true);
+    expect(el(f).textContent).toContain('Confiar en este dispositivo durante 90 días');
+    caja.click();
+    f.detectChanges();
+    await enviar(f, '123456');
+    expect(auth.verificarMfa).toHaveBeenCalledWith({ codigo: '123456' }, false);
   });
 
   it('código incompleto: error en el campo y no llama a la API', async () => {
@@ -104,6 +116,6 @@ describe('MfaVerificar', () => {
     expect(auth.verificarMfa).not.toHaveBeenCalled();
     expect(el(f).textContent).toContain('Escribe el código de recuperación completo.');
     await enviar(f, ' 7k2m-9qxd-4ptr-8vwb ');
-    expect(auth.verificarMfa).toHaveBeenCalledWith({ codigoRecuperacion: '7K2M-9QXD-4PTR-8VWB' });
+    expect(auth.verificarMfa).toHaveBeenCalledWith({ codigoRecuperacion: '7K2M-9QXD-4PTR-8VWB' }, true);
   });
 });

@@ -45,4 +45,19 @@ describe('App', () => {
     expect(el.textContent).not.toContain('Cargando');
     expect(el.querySelector('header')).toBeNull();
   });
+  it.each(['/recuperar-password', '/restablecer-password#t=abc'])('en %s (pública, sin guarda) no queda «Cargando…» y hay <main id="contenido">', async (url) => {
+    @Component({ template: '<h1>Pantalla pública falsa</h1>' })
+    class PublicaFalsa {}
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'recuperar-password', component: PublicaFalsa }, { path: 'restablecer-password', component: PublicaFalsa }])],
+    });
+    const f = TestBed.createComponent(App);
+    f.detectChanges();
+    await TestBed.inject(Router).navigateByUrl(url);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('main#contenido h1')?.textContent).toContain('Pantalla pública falsa');
+    expect(el.textContent).not.toContain('Cargando');
+    expect(el.querySelector('header')).toBeNull();
+  });
 });

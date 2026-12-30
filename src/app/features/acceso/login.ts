@@ -3,7 +3,7 @@ import { AbstractControl, FormGroupDirective, NonNullableFormBuilder, ReactiveFo
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { leerError, mensajeError } from '../../core/http/api-error';
 import { Aviso } from '../../shared/aviso/aviso';
@@ -19,8 +19,11 @@ export const correoValido = (c: AbstractControl<string>): ValidationErrors | nul
 
 @Component({
   selector: 'dentapp-login',
-  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso, EnlacesLegales],
+  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso, EnlacesLegales, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .olvido { align-self: flex-end; display: inline-flex; align-items: center; min-block-size: 44px; color: var(--dentapp-primary); }
+  `,
   template: `
     <div class="acceso">
       <p class="acceso__marca" aria-hidden="true">Dent<span>App</span></p>
@@ -56,6 +59,7 @@ export const correoValido = (c: AbstractControl<string>): ValidationErrors | nul
             [control]="form.controls.password"
             [errores]="{ required: 'Escribe tu contraseña.' }"
           />
+          <a class="olvido" routerLink="/recuperar-password">¿Olvidaste tu contraseña?</a>
           @if (enCurso()) { <mat-progress-bar mode="indeterminate" aria-label="Entrando" /> }
           <button mat-flat-button type="submit" class="btn-ancho" [attr.aria-disabled]="enCurso()">
             {{ enCurso() ? 'Entrando…' : 'Iniciar sesión' }}
@@ -102,7 +106,9 @@ export class Login {
     try {
       const { correo, password } = this.form.getRawValue();
       const paso = await this.auth.login(correo.trim().toLowerCase(), password);
-      await this.router.navigate([paso === 'CONFIGURAR' ? '/mfa/configurar' : '/mfa/verificar']);
+      // COMPLETADO = dispositivo de confianza: el servidor ya entregó la sesión, sin segundo factor.
+      if (paso === 'COMPLETADO') await this.router.navigateByUrl(this.auth.destinoPostLogin());
+      else await this.router.navigate([paso === 'CONFIGURAR' ? '/mfa/configurar' : '/mfa/verificar']);
     } catch (e) {
       // Un solo texto para cualquier fallo de credenciales (cuenta inexistente, bloqueada, desactivada…).
       this.error.set(leerError(e).status === 401 ? TEXTO_CREDENCIALES : mensajeError(e));

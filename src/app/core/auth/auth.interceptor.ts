@@ -5,8 +5,8 @@ import { AppConfigService } from '../config/app-config.service';
 import { leerError } from '../http/api-error';
 import { AuthService } from './auth.service';
 
-/** Rutas donde un 401 nunca debe disparar un refresh (son parte del propio ingreso). */
-const SIN_REFRESH = ['/auth/login', '/auth/mfa/', '/auth/refresh'];
+/** Rutas donde un 401 nunca debe disparar un refresh (son parte del propio ingreso o de la recuperación, públicas y sin Bearer). */
+const SIN_REFRESH = ['/auth/login', '/auth/mfa/', '/auth/refresh', '/auth/password/'];
 
 function conToken(req: HttpRequest<unknown>, token: string | null): HttpRequest<unknown> {
   return token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;

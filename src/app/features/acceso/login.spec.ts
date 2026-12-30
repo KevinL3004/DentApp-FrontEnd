@@ -7,13 +7,15 @@ import { Login, TEXTO_CREDENCIALES } from './login';
 
 describe('Login', () => {
   const aviso = signal<string | null>(null);
-  const auth = { login: vi.fn(), consumirAviso: vi.fn(() => aviso.set(null)), correoRecordado: '', aviso, salidaPendiente: signal(false), reintentarCierre: vi.fn() };
+  const auth = { login: vi.fn(), destinoPostLogin: vi.fn(() => '/'), consumirAviso: vi.fn(() => aviso.set(null)), correoRecordado: '', aviso, salidaPendiente: signal(false), reintentarCierre: vi.fn() };
   let navigate: ReturnType<typeof vi.spyOn>;
+  let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
   function crear(textoAviso: string | null = null) {
     aviso.set(textoAviso);
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth }] });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const f = TestBed.createComponent(Login);
     document.body.appendChild(f.nativeElement);
     f.detectChanges();
@@ -78,6 +80,21 @@ describe('Login', () => {
     await escribir(f, '  Ana@Clinica.COM ', 'mi-clave');
     expect(auth.login).toHaveBeenCalledWith('ana@clinica.com', 'mi-clave');
     expect(navigate).toHaveBeenCalledWith(['/mfa/configurar']);
+  });
+
+  it('dispositivo de confianza (COMPLETADO): entra directo al destino sin pasar por MFA', async () => {
+    auth.login.mockResolvedValue('COMPLETADO');
+    auth.destinoPostLogin.mockReturnValue('/pacientes');
+    const f = crear();
+    await escribir(f, 'ana@clinica.com', 'mi-clave');
+    expect(navigateByUrl).toHaveBeenCalledWith('/pacientes');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('ofrece «¿Olvidaste tu contraseña?» hacia /recuperar-password', () => {
+    const f = crear();
+    const a = Array.from(el(f).querySelectorAll('a')).find((x) => x.textContent?.includes('¿Olvidaste tu contraseña?'))!;
+    expect(a.getAttribute('href')).toBe('/recuperar-password');
   });
 
   it('un 401 muestra siempre el mismo texto genérico, vacía la contraseña y conserva el correo', async () => {

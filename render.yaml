@@ -54,6 +54,12 @@ services:
       - path: /iniciar-sesion
         name: Cache-Control
         value: no-store
+      - path: /recuperar-password
+        name: Cache-Control
+        value: no-store
+      - path: /restablecer-password
+        name: Cache-Control
+        value: no-store
       - path: /cambiar-password-temporal
         name: Cache-Control
         value: no-store

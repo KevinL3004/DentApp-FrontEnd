@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Aviso } from '../../shared/aviso/aviso';
 import { Campo } from '../../shared/campo/campo';
+import { RecordarDispositivo } from '../../shared/recordar-dispositivo/recordar-dispositivo';
 import { enfocarPrimerInvalido, limpiarCodigo } from '../../shared/util/formularios';
 import { manejarErrorMfa } from './errores-mfa';
 
@@ -15,7 +16,7 @@ const recuperacionCompleta = (c: { value: string }) =>
 
 @Component({
   selector: 'dentapp-mfa-verificar',
-  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso],
+  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso, RecordarDispositivo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="acceso">
@@ -55,6 +56,7 @@ const recuperacionCompleta = (c: { value: string }) =>
               [errores]="{ required: msgRecuperacion, corto: msgRecuperacion }"
             />
           }
+          <dentapp-recordar-dispositivo [(marcada)]="recordar" />
           @if (enCurso()) { <mat-progress-bar mode="indeterminate" aria-label="Verificando" /> }
           <button mat-flat-button type="submit" class="btn-ancho" [attr.aria-disabled]="enCurso()">{{ enCurso() ? 'Verificando…' : 'Verificar' }}</button>
           <button mat-button type="button" (click)="alternar()">
@@ -75,6 +77,7 @@ export class MfaVerificar {
   protected readonly msgCodigo = 'Escribe los 6 dígitos que muestra tu app.';
   protected readonly msgRecuperacion = 'Escribe el código de recuperación completo.';
   protected readonly recuperacion = signal(false);
+  protected readonly recordar = signal(true);
   protected readonly enCurso = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -118,6 +121,7 @@ export class MfaVerificar {
         modoRecuperacion
           ? { codigoRecuperacion: control.value.trim().toUpperCase() }
           : { codigo: control.value },
+        this.recordar(),
       );
       await this.router.navigateByUrl(this.auth.destinoPostLogin());
     } catch (e) {
