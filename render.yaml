@@ -1,5 +1,5 @@
 # Blueprint de Render para la web de DentApp (Static Site). Guía: DentApp-BackEnd/docs/despliegue.md
-# Dominio de producción: estratok11.com (API en api.estratok11.com, web en app.estratok11.com).
+# Dominio de producción: estratok11.com (API en api.estratok11.com, web en dentapp.estratok11.com).
 # `npm run check:render` falla mientras quede <DOMINIO> (P-9; se corre al preparar el release, no en los PR).
 # Sin secretos: config.json solo lleva la URL pública de la API.
 services:
