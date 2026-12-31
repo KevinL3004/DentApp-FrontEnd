@@ -42,8 +42,8 @@ export class App {
     { initialValue: this.doc.location?.pathname ?? '/' },
   );
   protected readonly esPortal = computed(() => /^\/(portal|p)(\/|\?|#|$)/.test(this.urlActual()));
-  /** Los textos legales son públicos y no pasan por ninguna guarda que restaure la sesión: no deben esperar su «Cargando…» (`auth.cargando()` seguiría en true). */
-  protected readonly esLegal = computed(() => /^\/legal(\/|\?|#|$)/.test(this.urlActual()));
+  /** Textos legales y recuperación de contraseña son públicos y no pasan por ninguna guarda que restaure la sesión: no deben esperar su «Cargando…» (`auth.cargando()` seguiría en true). */
+  protected readonly esPublicaSinSesion = computed(() => /^\/(legal|recuperar-password|restablecer-password)(\/|\?|#|$)/.test(this.urlActual()));
 
   /** El menú aparece solo con sesión completa (sin códigos pendientes ni cambio de contraseña obligatorio). */
   protected readonly mostrarMenu = computed(() => {

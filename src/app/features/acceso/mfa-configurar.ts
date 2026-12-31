@@ -9,6 +9,7 @@ import { ConfiguracionMfa } from '../../core/auth/auth.models';
 import { mensajeError } from '../../core/http/api-error';
 import { Aviso } from '../../shared/aviso/aviso';
 import { Campo } from '../../shared/campo/campo';
+import { RecordarDispositivo } from '../../shared/recordar-dispositivo/recordar-dispositivo';
 import { Icon } from '../../shared/state/icon';
 import { enfocarPrimerInvalido, limpiarCodigo } from '../../shared/util/formularios';
 import { copiar } from '../../shared/util/portapapeles';
@@ -16,7 +17,7 @@ import { manejarErrorMfa } from './errores-mfa';
 
 @Component({
   selector: 'dentapp-mfa-configurar',
-  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso, Icon],
+  imports: [ReactiveFormsModule, MatCardModule, MatButtonModule, MatProgressBarModule, Campo, Aviso, Icon, RecordarDispositivo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dentapp-space-4); }
@@ -88,6 +89,7 @@ import { manejarErrorMfa } from './errores-mfa';
                     [control]="form.controls.codigo"
                     [errores]="{ required: mensajeCodigo, pattern: mensajeCodigo }"
                   />
+                  <dentapp-recordar-dispositivo [(marcada)]="recordar" />
                   <button mat-flat-button type="submit" [attr.aria-disabled]="enCurso()">{{ enCurso() ? 'Activando…' : 'Activar' }}</button>
                 </form>
               </mat-card>
@@ -108,6 +110,7 @@ export class MfaConfigurar {
   protected readonly error = signal('');
   protected readonly errorEnvio = signal<string | null>(null);
   protected readonly enCurso = signal(false);
+  protected readonly recordar = signal(true);
   protected readonly anuncio = signal('');
   protected readonly copiaFallida = signal(false);
   // La clave solo vive en este signal: nunca en storage, consola ni URL; se descarta al salir.
@@ -158,7 +161,7 @@ export class MfaConfigurar {
     this.enCurso.set(true);
     this.errorEnvio.set(null);
     try {
-      await this.auth.activarMfa(c.value);
+      await this.auth.activarMfa(c.value, this.recordar());
       this.config.set(null);
       await this.router.navigate(['/mfa/codigos-recuperacion']);
     } catch (e) {

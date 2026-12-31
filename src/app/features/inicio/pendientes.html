@@ -1,0 +1,25 @@
+<ul class="filas">
+  @for (f of filas(); track f.clave) {
+    <li>
+      @if (f.ruta) {
+        <a class="fila" [class.fila--al-dia]="f.total === 0" [routerLink]="f.ruta">
+          <span class="fila__texto">{{ f.texto }}</span>
+          @if (f.total === 0) {
+            <span class="al-dia"><dentapp-icon name="check_circle" /> Al día</span>
+          } @else {
+            <span class="contador">{{ f.total }}</span>
+          }
+        </a>
+      } @else {
+        <div class="fila fila--plana" [class.fila--al-dia]="f.total === 0">
+          <span class="fila__texto">{{ f.texto }}@if (f.nota) {<span class="fila__nota">{{ f.nota }}</span>}</span>
+          @if (f.total === 0) {
+            <span class="al-dia"><dentapp-icon name="check_circle" /> Al día</span>
+          } @else {
+            <span class="contador">{{ f.total }}</span>
+          }
+        </div>
+      }
+    </li>
+  }
+</ul>

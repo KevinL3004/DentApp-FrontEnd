@@ -5,8 +5,10 @@ import { Api } from '../http/api';
 import { leerError, mensajeError } from '../http/api-error';
 import {
   ConfiguracionMfa,
+  DispositivoConfianza,
   EstadoMfa,
-  PasoMfa,
+  PasoLogin,
+  RespuestaLogin,
   RespuestaSesion,
   SesionDispositivo,
   UsuarioSesion,
@@ -189,16 +191,23 @@ export class AuthService {
 
   // ---------- Login y MFA ----------
 
-  async login(correo: string, password: string): Promise<PasoMfa> {
+  /**
+   * `POST /auth/login`. Va con credenciales para que el navegador envíe la cookie HttpOnly del dispositivo de confianza
+   * (`dentapp_dc`, que la web nunca lee ni toca). `COMPLETADO` = el servidor ya entregó la sesión, sin segundo factor.
+   */
+  async login(correo: string, password: string): Promise<PasoLogin> {
     const r = await firstValueFrom(
-      this.api.post<{ mfaToken: string; siguientePaso: PasoMfa }>('/auth/login', {
-        correo,
-        password,
-        cliente: 'WEB',
-        dispositivoId: obtenerDispositivoId(),
-      }),
+      this.api.post<RespuestaLogin>(
+        '/auth/login',
+        { correo, password, cliente: 'WEB', dispositivoId: obtenerDispositivoId() },
+        true,
+      ),
     );
     this.correoRecordado = correo;
+    if (r.siguientePaso === 'COMPLETADO') {
+      this.aplicarSesion(r);
+      return 'COMPLETADO';
+    }
     this._mfa.set({ token: r.mfaToken, paso: r.siguientePaso, correo });
     return r.siguientePaso;
   }
@@ -207,18 +216,19 @@ export class AuthService {
     return firstValueFrom(this.api.post<ConfiguracionMfa>('/auth/mfa/configuracion', { mfaToken: this.tokenMfa() }));
   }
 
-  async activarMfa(codigo: string): Promise<void> {
+  /** `recordarDispositivo` = «Confiar en este dispositivo 90 días»: el servidor entrega la cookie `dentapp_dc`. */
+  async activarMfa(codigo: string, recordarDispositivo: boolean): Promise<void> {
     const correo = this._mfa()?.correo ?? '';
     const r = await firstValueFrom(
-      this.api.post<RespuestaSesion>('/auth/mfa/activacion', { mfaToken: this.tokenMfa(), codigo }, true),
+      this.api.post<RespuestaSesion>('/auth/mfa/activacion', { mfaToken: this.tokenMfa(), codigo, recordarDispositivo }, true),
     );
     this.aplicarSesion(r);
     this._codigos.set({ codigos: r.codigosRecuperacion ?? [], correo });
   }
 
-  async verificarMfa(dato: { codigo: string } | { codigoRecuperacion: string }): Promise<void> {
+  async verificarMfa(dato: { codigo: string } | { codigoRecuperacion: string }, recordarDispositivo: boolean): Promise<void> {
     const r = await firstValueFrom(
-      this.api.post<RespuestaSesion>('/auth/mfa/verificacion', { mfaToken: this.tokenMfa(), ...dato }, true),
+      this.api.post<RespuestaSesion>('/auth/mfa/verificacion', { mfaToken: this.tokenMfa(), ...dato, recordarDispositivo }, true),
     );
     this.aplicarSesion(r);
   }
@@ -245,6 +255,15 @@ export class AuthService {
     this._mfa.set(null);
     this._aviso.set(aviso);
     void this.router.navigate(['/iniciar-sesion']);
+  }
+
+  /**
+   * El servidor ya revocó todas las sesiones (cambio de contraseña por enlace): se limpia lo local y se va al login con el aviso,
+   * sin llamar a `/auth/logout` (no hay nada que revocar y un fallo mostraría «reintentar» sin sentido).
+   */
+  sesionRevocadaPorServidor(aviso: string): void {
+    if (this._usuario() || this._mfa()) this.salir(aviso, 'logout');
+    else this.reiniciarLogin(aviso);
   }
 
   // ---------- Usuario ----------
@@ -279,6 +298,15 @@ export class AuthService {
 
   cerrarOtraSesion(id: string): Promise<void> {
     return firstValueFrom(this.api.delete<void>(`/auth/sesiones/${id}`));
+  }
+
+  listarDispositivos(): Promise<DispositivoConfianza[]> {
+    return firstValueFrom(this.api.get<DispositivoConfianza[]>('/auth/dispositivos'));
+  }
+
+  /** `DELETE /auth/dispositivos/:id` (204; 404 si ya no existe). */
+  quitarDispositivo(id: string): Promise<void> {
+    return firstValueFrom(this.api.delete<void>(`/auth/dispositivos/${id}`));
   }
 
   cambiarPassword(actual: string, nueva: string): Promise<void> {

@@ -38,25 +38,91 @@ describe('AuthService', () => {
 
   const flushAsync = () => new Promise((r) => setTimeout(r));
 
-  it('login: envía cliente WEB y dispositivoId, sin credenciales de cookie, y guarda el paso MFA', async () => {
+  it('login: envía cliente WEB y dispositivoId, con credenciales (cookie del dispositivo de confianza), y guarda el paso MFA', async () => {
     const p = auth.login('a@b.co', 'secreta');
     const req = http.expectOne(`${API}/auth/login`);
     expect(req.request.body).toMatchObject({ correo: 'a@b.co', password: 'secreta', cliente: 'WEB' });
     expect(req.request.body.dispositivoId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(req.request.withCredentials).toBe(false);
+    expect(req.request.withCredentials).toBe(true);
     req.flush({ mfaToken: 'MFA', siguientePaso: 'VERIFICAR' });
     expect(await p).toBe('VERIFICAR');
     expect(auth.mfa()).toEqual({ token: 'MFA', paso: 'VERIFICAR', correo: 'a@b.co' });
     expect(auth.autenticado()).toBe(false);
   });
 
+  it('login con dispositivo de confianza (COMPLETADO): abre la sesión sin pasar por MFA', async () => {
+    const p = auth.login('a@b.co', 'secreta');
+    http.expectOne(`${API}/auth/login`).flush({ siguientePaso: 'COMPLETADO', ...sesion('AT-DC') });
+    expect(await p).toBe('COMPLETADO');
+    expect(auth.autenticado()).toBe(true);
+    expect(auth.accessToken()).toBe('AT-DC');
+    expect(auth.mfa()).toBeNull();
+    expect(auth.codigosPendientes()).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain('AT-DC');
+  });
+
+  it('login normal: no abre sesión y no toca la cookie del dispositivo (la web nunca la lee)', async () => {
+    const p = auth.login('a@b.co', 'secreta');
+    http.expectOne(`${API}/auth/login`).flush({ mfaToken: 'MFA', siguientePaso: 'CONFIGURAR' });
+    expect(await p).toBe('CONFIGURAR');
+    expect(auth.autenticado()).toBe(false);
+    expect(document.cookie).not.toContain('dentapp_dc');
+  });
+
+  it('sesionRevocadaPorServidor: con sesión abierta limpia lo local y va al login con el aviso, sin llamar a /auth/logout', async () => {
+    const l = auth.login('a@b.co', 'x');
+    http.expectOne(`${API}/auth/login`).flush({ siguientePaso: 'COMPLETADO', ...sesion('AT-R') });
+    await l;
+    expect(auth.autenticado()).toBe(true);
+    auth.sesionRevocadaPorServidor('Contraseña actualizada.');
+    expect(auth.autenticado()).toBe(false);
+    expect(auth.accessToken()).toBeNull();
+    expect(auth.aviso()).toBe('Contraseña actualizada.');
+    expect(auth.salidaPendiente()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/iniciar-sesion']);
+    http.expectNone(`${API}/auth/logout`); // y http.verify() en afterEach confirma que no hubo ninguna petición
+  });
+
+  it('sesionRevocadaPorServidor: sin sesión solo reinicia el login con el aviso', () => {
+    auth.sesionRevocadaPorServidor('Contraseña actualizada.');
+    expect(auth.aviso()).toBe('Contraseña actualizada.');
+    expect(navigate).toHaveBeenCalledWith(['/iniciar-sesion']);
+  });
+
+  it('verificarMfa: manda recordarDispositivo (true y false) con credenciales', async () => {
+    for (const recordar of [true, false]) {
+      const l = auth.login('a@b.co', 'x');
+      http.expectOne(`${API}/auth/login`).flush({ mfaToken: 'MFA', siguientePaso: 'VERIFICAR' });
+      await l;
+      const p = auth.verificarMfa({ codigo: '123456' }, recordar);
+      const req = http.expectOne(`${API}/auth/mfa/verificacion`);
+      expect(req.request.body).toEqual({ mfaToken: 'MFA', codigo: '123456', recordarDispositivo: recordar });
+      expect(req.request.withCredentials).toBe(true);
+      req.flush(sesion('AT-V'));
+      await p;
+    }
+  });
+
+  it('dispositivos de confianza: lista con GET y quita con DELETE (sin credenciales de cookie)', async () => {
+    const l = auth.listarDispositivos();
+    const r1 = http.expectOne(`${API}/auth/dispositivos`);
+    expect(r1.request.method).toBe('GET');
+    r1.flush([{ id: 'd1', cliente: 'WEB', descripcion: 'Chrome en macOS', creadoEn: '2026-12-01T10:00:00Z', ultimoUsoEn: null, expiraEn: '2027-03-01T10:00:00Z', actual: true }]);
+    expect((await l)[0].id).toBe('d1');
+    const q = auth.quitarDispositivo('d1');
+    const r2 = http.expectOne(`${API}/auth/dispositivos/d1`);
+    expect(r2.request.method).toBe('DELETE');
+    r2.flush(null, { status: 204, statusText: 'No Content' });
+    await q;
+  });
+
   it('activarMfa: usa credenciales (cookie), abre sesión y retiene los códigos solo en memoria', async () => {
     const l = auth.login('a@b.co', 'x');
     http.expectOne(`${API}/auth/login`).flush({ mfaToken: 'MFA', siguientePaso: 'CONFIGURAR' });
     await l;
-    const p = auth.activarMfa('123456');
+    const p = auth.activarMfa('123456', true);
     const req = http.expectOne(`${API}/auth/mfa/activacion`);
-    expect(req.request.body).toEqual({ mfaToken: 'MFA', codigo: '123456' });
+    expect(req.request.body).toEqual({ mfaToken: 'MFA', codigo: '123456', recordarDispositivo: true });
     expect(req.request.withCredentials).toBe(true);
     req.flush(sesion('AT1', { codigosRecuperacion: ['AAAA-BBBB-CCCC-DDDD'] }));
     await p;

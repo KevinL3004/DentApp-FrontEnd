@@ -20,6 +20,17 @@ export const routes: Routes = [
     title: 'Iniciar sesión · DentApp',
     loadComponent: () => import('./features/acceso/login').then((m) => m.Login),
   },
+  // Recuperación de contraseña del personal: públicas y sin guardas (el enlace del correo debe abrir aunque haya otra sesión).
+  {
+    path: 'recuperar-password',
+    title: 'Recuperar contraseña · DentApp',
+    loadComponent: () => import('./features/acceso/recuperar-password').then((m) => m.RecuperarPassword),
+  },
+  {
+    path: 'restablecer-password',
+    title: 'Crear contraseña nueva · DentApp',
+    loadComponent: () => import('./features/acceso/restablecer-password').then((m) => m.RestablecerPassword),
+  },
   {
     path: 'mfa/configurar',
     canActivate: [mfaGuard('CONFIGURAR')],

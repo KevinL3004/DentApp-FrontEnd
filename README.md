@@ -1,7 +1,7 @@
 # DentApp Web
 
 Web de DentApp para consultorios dentales (laboratorios, archivos, administración). La app móvil sigue en Flutter (repositorio aparte).
-Estado actual: shell + pantalla de inicio con la comprobación del estado del servicio (`GET /health`).
+Estado actual: shell + pantalla de inicio con bienvenida y resumen de la clínica (`GET /inicio/resumen`).
 
 ## Stack
 - Angular 22.3 (standalone, signals, sin SSR) + Angular Material 22.3 (tema M3, primario `#0B7480`)
@@ -49,7 +49,7 @@ Cache-Control: no-store            # index.html, config.json y toda ruta de la S
 
 ## Estructura
 ```
-src/app/core/        configuración en runtime (config.json, validación de apiUrl), servicio de health
+src/app/core/        configuración en runtime (config.json, validación de apiUrl), servicios de la API
 src/app/shared/      componentes reutilizables (dentapp-state, iconos)
 src/app/features/    pantallas (inicio)
 public/              config.json, fuentes, favicon

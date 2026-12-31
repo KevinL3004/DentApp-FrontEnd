@@ -1,0 +1,13 @@
+<h3 class="subtitulo-tarjeta">Próximas citas</h3>
+<ul class="citas">
+  @for (c of citas(); track c.id) {
+    <li class="cita">
+      <span class="cita__hora">{{ hora12(c.hora) }}</span>
+      <div class="cita__cuerpo">
+        <span class="cita__paciente">{{ c.pacienteNombre }}</span>
+        <span class="cita__meta">{{ c.motivo ? c.motivo + ' · ' : '' }}{{ c.sillon ? c.sillon + ' · ' : '' }}{{ c.doctorNombre }}</span>
+      </div>
+      <span class="chip chip--{{ estadoCita[c.estado].clase }}"><dentapp-icon [name]="estadoCita[c.estado].icono" /> {{ estadoCita[c.estado].texto }}</span>
+    </li>
+  }
+</ul>

@@ -1,9 +1,61 @@
-:host { display: block; max-inline-size: 720px; margin-inline: auto; }
-.welcome { margin-block-end: var(--dentapp-space-6); }
-h1 { margin: 0 0 var(--dentapp-space-2); font-size: 1.5rem; line-height: 2rem; font-weight: 500; }
+:host { display: block; }
+
+/* ---------- Cabecera ---------- */
+.cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--dentapp-space-3) var(--dentapp-space-6); margin-block-end: var(--dentapp-space-6); }
+.cabecera__texto { min-inline-size: 0; flex: 1 1 18rem; }
+h1 { margin: 0 0 var(--dentapp-space-1); font-size: 1.5rem; line-height: 2rem; font-weight: 500; outline: none; overflow-wrap: anywhere; }
 @media (min-width: 768px) { h1 { font-size: 1.75rem; line-height: 2.25rem; } }
-.subtitle { margin: 0; color: var(--dentapp-ink-muted); }
-.service-title { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
-mat-card-header { padding-block-end: var(--dentapp-space-3); }
+.subtitulo { margin: 0; color: var(--dentapp-ink-muted); }
+.cabecera__acciones { display: flex; align-items: center; gap: var(--dentapp-space-3); flex-wrap: wrap; }
+.actualizado { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--dentapp-ink-muted); }
+.actualizado:empty { display: none; }
 button { min-block-size: 44px; }
-@media (max-width: 767px) { button { min-block-size: 48px; } }
+@media (max-width: 767px) {
+  .cabecera__acciones { inline-size: 100%; }
+  button { min-block-size: 48px; }
+}
+
+/* ---------- Rejilla: 1 columna (360), 2 (768), 3 (1280) ---------- */
+.rejilla { display: grid; gap: var(--dentapp-space-4); grid-template-columns: minmax(0, 1fr); margin-block-start: var(--dentapp-space-4); }
+@media (min-width: 768px) {
+  .rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tarjeta--hoy, .tarjeta--semana, .esqueleto--hoy, .esqueleto--semana { grid-column: 1 / -1; }
+}
+/* 768-1279: Pacientes a todo el ancho con sus cifras en fila (no deja un hueco junto a Finanzas). */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .tarjeta--pacientes, .tarjeta--pendientes:not(:has(~ .tarjeta--finanzas)) { grid-column: 1 / -1; }
+  .tarjeta--pacientes .valores { flex-direction: row; flex-wrap: wrap; gap: var(--dentapp-space-3) var(--dentapp-space-8); }
+}
+@media (min-width: 1280px) {
+  .rejilla { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tarjeta--hoy, .esqueleto--hoy { grid-column: 1 / span 2; grid-row: 1 / span 2; }
+  .tarjeta--semana, .esqueleto--semana { grid-column: 1 / span 2; grid-row: 3; }
+}
+.aviso-refresco { display: flex; margin-block-start: var(--dentapp-space-4); }
+dentapp-state { margin-block-end: var(--dentapp-space-4); }
+
+/* ---------- Tarjetas ---------- */
+.tarjeta { min-inline-size: 0; }
+.tarjeta__cab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--dentapp-space-1) var(--dentapp-space-3); padding: var(--dentapp-space-4) var(--dentapp-space-4) var(--dentapp-space-2); text-align: start; }
+.tarjeta mat-card-content { padding: var(--dentapp-space-2) var(--dentapp-space-4) var(--dentapp-space-4); }
+.tarjeta__titulo { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
+.tarjeta__total { margin: 0; color: var(--dentapp-ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
+dl, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+dd { margin: 0; }
+.nota { margin: var(--dentapp-space-4) 0 0; color: var(--dentapp-ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
+.vacio { display: flex; align-items: center; gap: var(--dentapp-space-2); margin: var(--dentapp-space-4) 0 0; color: var(--dentapp-ink-muted); }
+
+/* Cifras grandes (28/36) */
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: var(--dentapp-space-3); }
+.cifra dt, .valor dt { color: var(--dentapp-ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
+.cifra dd, .valor dd { font-size: 1.75rem; line-height: 2.25rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.valores { display: flex; flex-direction: column; gap: var(--dentapp-space-3); margin-block-end: var(--dentapp-space-2); }
+
+mat-card-content a[matButton] { margin-inline-start: calc(-1 * var(--dentapp-space-3)); }
+
+/* Esqueleto de carga: bloques planos, sin animación */
+.esqueleto { display: flex; flex-direction: column; gap: var(--dentapp-space-3); padding: var(--dentapp-space-4); border: 1px solid var(--dentapp-divider); border-radius: var(--dentapp-radius-md); background: var(--dentapp-surface); min-block-size: 9rem; }
+.esqueleto__linea { display: block; block-size: 1rem; inline-size: 100%; border-radius: var(--dentapp-radius-sm); background: var(--dentapp-divider); }
+.esqueleto__linea--titulo { inline-size: 40%; block-size: 1.5rem; }
+.esqueleto__linea--corta { inline-size: 60%; }

@@ -1,0 +1,24 @@
+ul { margin: 0; padding: 0; list-style: none; }
+.subtitulo-tarjeta { margin: var(--dentapp-space-4) 0 var(--dentapp-space-2); font-size: 1rem; line-height: 1.5rem; font-weight: 500; }
+/* Próximas citas */
+.citas { display: flex; flex-direction: column; }
+.cita { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: var(--dentapp-space-3); align-items: center; padding-block: var(--dentapp-space-3); border-block-start: 1px solid var(--dentapp-divider); }
+.cita__hora { font-weight: 500; font-variant-numeric: tabular-nums; }
+.cita__cuerpo { display: flex; flex-direction: column; min-inline-size: 0; }
+.cita__paciente { font-weight: 500; overflow-wrap: anywhere; }
+.cita__meta { color: var(--dentapp-ink-muted); font-size: 0.875rem; line-height: 1.25rem; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .cita { grid-template-columns: minmax(0, 1fr) auto; }
+  .cita__hora { grid-column: 1; }
+  .cita__cuerpo { grid-column: 1 / -1; grid-row: 2; }
+  .chip { grid-column: 2; grid-row: 1; }
+}
+.chip { display: inline-flex; align-items: center; gap: var(--dentapp-space-1); padding: 2px var(--dentapp-space-2); border: 1px solid; border-radius: var(--dentapp-radius-sm); font-size: 0.875rem; line-height: 1.25rem; white-space: nowrap; color: var(--dentapp-ink); }
+.chip dentapp-icon { inline-size: 1rem; block-size: 1rem; }
+.chip--ok { background: var(--dentapp-success-bg); border-color: var(--dentapp-success); }
+.chip--ok dentapp-icon { color: var(--dentapp-success); }
+.chip--aviso { background: var(--dentapp-warning-bg); border-color: var(--dentapp-warning); }
+.chip--aviso dentapp-icon { color: var(--dentapp-warning); }
+.chip--neutro { background: var(--dentapp-surface); border-color: var(--dentapp-border); }
+.chip--neutro dentapp-icon { color: var(--dentapp-primary); }
+

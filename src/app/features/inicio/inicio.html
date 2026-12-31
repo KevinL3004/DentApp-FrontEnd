@@ -1,27 +1,121 @@
-<section class="welcome">
-  <h1>Bienvenido a DentApp</h1>
-  <p class="subtitle">
-    Sistema para consultorios dentales. Laboratorios, archivos y administración estarán disponibles aquí.
-  </p>
-</section>
+<header class="cabecera">
+  <div class="cabecera__texto">
+    <h1 #titulo tabindex="-1">{{ saludo() }}</h1>
+    @if (subtitulo()) {
+      <p class="subtitulo">{{ subtitulo() }}</p>
+    }
+  </div>
+  <div class="cabecera__acciones">
+    <button type="button" matButton="text" disabledInteractive [disabled]="carga() === 'cargando' || actualizando() || configError" (click)="actualizar()">
+      <dentapp-icon name="refresh" /> Actualizar
+    </button>
+    <p class="actualizado" aria-live="polite">{{ actualizando() ? 'Actualizando…' : actualizadoA() ? 'Actualizado a las ' + actualizadoA() : '' }}</p>
+  </div>
+</header>
 
-<mat-card appearance="outlined" class="service-card" aria-labelledby="servicio-titulo">
-  <mat-card-header>
-    <h2 id="servicio-titulo" class="service-title">Estado del servicio</h2>
-  </mat-card-header>
-  <mat-card-content>
-    <dentapp-state [kind]="view().kind" [title]="view().title" [message]="view().message">
-      @if (status() !== 'config-error') {
-        <button
-          type="button"
-          [matButton]="status() === 'error' ? 'outlined' : 'text'"
-          [disabled]="status() === 'loading'"
-          disabledInteractive
-          (click)="retry()"
-        >
-          {{ status() === 'error' ? 'Reintentar' : 'Comprobar de nuevo' }}
-        </button>
-      }
-    </dentapp-state>
-  </mat-card-content>
-</mat-card>
+@if (carga() !== 'listo') {
+  <dentapp-state
+    [kind]="carga() === 'error' ? 'error' : 'loading'"
+    [title]="carga() === 'error' ? 'No se pudo cargar el resumen' : undefined"
+    [message]="carga() === 'error' ? mensajeError() : 'Cargando tu resumen…'"
+  >
+    @if (carga() === 'error' && !configError) {
+      <button type="button" matButton="outlined" (click)="reintentar()">Reintentar</button>
+    }
+  </dentapp-state>
+}
+
+@if (carga() === 'cargando') {
+  <div class="rejilla" aria-hidden="true">
+    @for (c of ['hoy', 'pendientes', 'pacientes', 'semana']; track c) {
+      <div class="esqueleto" [class]="'esqueleto esqueleto--' + c">
+        <span class="esqueleto__linea esqueleto__linea--titulo"></span>
+        <span class="esqueleto__linea"></span>
+        <span class="esqueleto__linea esqueleto__linea--corta"></span>
+        <span class="esqueleto__linea"></span>
+      </div>
+    }
+  </div>
+}
+
+@if (datos(); as d) {
+  @if (falloRefresco()) {
+    <dentapp-aviso kind="error" rol="alert" class="aviso-refresco">No se pudo actualizar. Mostramos los datos de las {{ actualizadoA() }}.</dentapp-aviso>
+  }
+
+  <div class="rejilla">
+    <!-- 1. Citas de hoy. La agenda completa es de la app móvil: no hay ruta web a la que enlazar. -->
+    <mat-card appearance="outlined" class="tarjeta tarjeta--hoy" role="region" aria-labelledby="t-hoy">
+      <div class="tarjeta__cab">
+        <h2 id="t-hoy" class="tarjeta__titulo">Citas de hoy</h2>
+        <p class="tarjeta__total">{{ textoCitas(d.hoy.citasTotal) }}</p>
+      </div>
+      <mat-card-content>
+        <dl class="cifras">
+          <div class="cifra"><dt>Pendientes</dt><dd>{{ d.hoy.citasPendientes }}</dd></div>
+          <div class="cifra"><dt>Atendidas</dt><dd>{{ d.hoy.citasAtendidas }}</dd></div>
+          @if (d.hoy.citasNoAsistio > 0) {
+            <div class="cifra"><dt>No asistieron</dt><dd>{{ d.hoy.citasNoAsistio }}</dd></div>
+          }
+          <div class="cifra"><dt>Canceladas</dt><dd>{{ d.hoy.citasCanceladas }}</dd></div>
+        </dl>
+
+        @if (d.hoy.citasTotal === 0) {
+          <p class="vacio"><dentapp-icon name="schedule" /> No hay citas para hoy.</p>
+        } @else if (d.hoy.proximasCitas.length === 0) {
+          <p class="vacio"><dentapp-icon name="check_circle" /> No quedan citas por atender hoy.</p>
+        } @else {
+          <dentapp-inicio-citas [citas]="d.hoy.proximasCitas" />
+        }
+        <p class="nota">La agenda completa está en la app móvil.</p>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- 2. Pendientes por atender. Solo los dos con pantalla web son enlaces. -->
+    <mat-card appearance="outlined" class="tarjeta tarjeta--pendientes" role="region" aria-labelledby="t-pendientes">
+      <div class="tarjeta__cab"><h2 id="t-pendientes" class="tarjeta__titulo">Pendientes por atender</h2></div>
+      <mat-card-content>
+        <dentapp-inicio-pendientes [filas]="filas()" />
+      </mat-card-content>
+    </mat-card>
+
+    <!-- 3. Finanzas: solo si el API la envía. No hay pantalla web de pagos general (los pagos viven en el estado de cuenta de cada paciente). -->
+    @if (finanzas(); as f) {
+      <mat-card appearance="outlined" class="tarjeta tarjeta--finanzas" role="region" aria-labelledby="t-finanzas">
+        <div class="tarjeta__cab"><h2 id="t-finanzas" class="tarjeta__titulo">Finanzas</h2></div>
+        <mat-card-content>
+          <dl class="valores">
+            @for (v of f; track v.clave) {
+              <div class="valor"><dt>{{ v.etiqueta }}</dt><dd>{{ v.valor }}</dd></div>
+            }
+          </dl>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    <!-- 4. Pacientes -->
+    <mat-card appearance="outlined" class="tarjeta tarjeta--pacientes" role="region" aria-labelledby="t-pacientes">
+      <div class="tarjeta__cab"><h2 id="t-pacientes" class="tarjeta__titulo">Pacientes</h2></div>
+      <mat-card-content>
+        <dl class="valores">
+          <div class="valor"><dt>Nuevos este mes</dt><dd>{{ d.pacientes.nuevosMes }}</dd></div>
+          <div class="valor"><dt>Pacientes activos</dt><dd>{{ d.pacientes.totalActivos }}</dd></div>
+        </dl>
+        <a matButton="text" routerLink="/pacientes">Ver pacientes</a>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- 5. Citas de la semana -->
+    @if (semana(); as s) {
+      <mat-card appearance="outlined" class="tarjeta tarjeta--semana" role="region" aria-labelledby="t-semana">
+        <div class="tarjeta__cab">
+          <h2 id="t-semana" class="tarjeta__titulo">Citas de la semana</h2>
+          <p class="tarjeta__total">{{ textoCitas(s.total) }} en 7 días</p>
+        </div>
+        <mat-card-content>
+          <dentapp-inicio-semana [barras]="s.barras" [resumen]="s.resumen" [vacia]="s.vacia" />
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+}

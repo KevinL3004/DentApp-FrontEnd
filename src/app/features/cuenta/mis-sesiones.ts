@@ -8,6 +8,7 @@ import { SesionDispositivo } from '../../core/auth/auth.models';
 import { leerError, mensajeError } from '../../core/http/api-error';
 import { Aviso } from '../../shared/aviso/aviso';
 import { Confirmar } from '../../shared/dialogos/confirmar';
+import { DispositivosConfianza } from './dispositivos-confianza';
 import { Icon } from '../../shared/state/icon';
 import { State } from '../../shared/state/state';
 import { nombreDispositivo } from '../../shared/util/dispositivo-nombre';
@@ -15,7 +16,7 @@ import { fechaHora, hace } from '../../shared/util/fechas';
 
 @Component({
   selector: 'dentapp-mis-sesiones',
-  imports: [MatCardModule, MatButtonModule, Icon, State, Aviso],
+  imports: [MatCardModule, MatButtonModule, Icon, State, Aviso, DispositivosConfianza],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     ul { list-style: none; margin: 0 0 var(--dentapp-space-4); padding: 0; display: flex; flex-direction: column; gap: var(--dentapp-space-3); }
@@ -61,6 +62,7 @@ import { fechaHora, hace } from '../../shared/util/fechas';
           <button mat-stroked-button class="btn-peligro" type="button" (click)="cerrarTodas()">Cerrar sesión en todos los dispositivos</button>
         </div>
       }
+      <dentapp-dispositivos-confianza />
     </div>
   `,
 })

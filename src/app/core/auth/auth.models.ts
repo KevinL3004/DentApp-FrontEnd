@@ -48,3 +48,21 @@ export interface SesionDispositivo {
   ultimaActividadEn: string;
   actual: boolean;
 }
+
+/** Resultado de `POST /auth/login`: `COMPLETADO` = dispositivo de confianza (cookie HttpOnly `dentapp_dc`), sin segundo factor. */
+export type PasoLogin = PasoMfa | 'COMPLETADO';
+export type RespuestaLogin =
+  | (RespuestaSesion & { siguientePaso: 'COMPLETADO' })
+  | { mfaToken: string; siguientePaso: PasoMfa };
+
+/** `GET /auth/dispositivos`: dispositivos donde no se pide el código de verificación hasta `expiraEn` (90 días). */
+export interface DispositivoConfianza {
+  id: string;
+  cliente: 'WEB' | 'MOVIL';
+  descripcion: string | null;
+  creadoEn: string;
+  ultimoUsoEn: string | null;
+  expiraEn: string;
+  /** Es el dispositivo desde el que se hace esta consulta. */
+  actual: boolean;
+}
