@@ -1,12 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { RecuperacionService } from '../../core/auth/recuperacion.service';
 import { leerError, mensajeError } from '../../core/http/api-error';
@@ -25,8 +25,9 @@ export const AVISO_RESTABLECIDA = 'Contraseña actualizada. Cerramos tus sesione
  * Lee el token del fragmento `#t=` (el navegador no lo envía al servidor ni en el Referer) y lo borra de la URL de inmediato.
  * El token vive solo en este campo privado: nunca en storage, consola ni en la ruta.
  */
-export function tomarTokenDeLaUrl(doc: Document): string | null {
-  const hash = doc.location.hash;
+export function tomarTokenDeLaUrl(doc: Document, fragmentoDeLaRuta: string | null = null): string | null {
+  // El fragmento de la ruta activa es la fuente fiable (también en una navegación interna); el de `location` es el respaldo.
+  const hash = fragmentoDeLaRuta || doc.location.hash;
   if (!hash) return null;
   const token = new URLSearchParams(hash.replace(/^#/, '')).get('t');
   const win = doc.defaultView;
@@ -87,10 +88,11 @@ export function tomarTokenDeLaUrl(doc: Document): string | null {
 export class RestablecerPassword {
   private readonly recuperacion = inject(RecuperacionService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly raiz = viewChild<ElementRef<HTMLElement>>('formulario');
 
   /** Solo en memoria; se descarta al guardar o si el servidor dice que ya no vale. */
-  private token: string | null = tomarTokenDeLaUrl(inject(DOCUMENT));
+  private token: string | null = tomarTokenDeLaUrl(inject(DOCUMENT), inject(ActivatedRoute).snapshot.fragment);
 
   protected readonly minimo = MINIMO;
   protected readonly enCurso = signal(false);
@@ -106,7 +108,17 @@ export class RestablecerPassword {
 
   constructor() {
     if (this.enlaceInvalido()) this.token = null;
-    this.form.controls.nueva.valueChanges.subscribe(() => this.form.controls.repetir.updateValueAndValidity());
+    this.form.controls.nueva.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.form.controls.repetir.updateValueAndValidity());
+    // El Router guarda en memoria la URL con `#t=`; se reemplaza (sin añadir entrada al historial) por la misma sin fragmento.
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => this.limpiarFragmentoDelRouter());
+    this.limpiarFragmentoDelRouter();
+  }
+
+  private limpiarFragmentoDelRouter(): void {
+    const url = this.router.parseUrl(this.router.url);
+    if (!url.fragment?.startsWith('t=')) return;
+    url.fragment = null;
+    void this.router.navigateByUrl(url, { replaceUrl: true });
   }
 
   private coincide(c: AbstractControl<string>): ValidationErrors | null {
@@ -128,8 +140,8 @@ export class RestablecerPassword {
       await this.recuperacion.restablecer(this.token, this.form.controls.nueva.value);
       this.token = null;
       this.form.reset();
-      if (this.auth.autenticado()) void this.auth.cerrarSesion();
-      else this.auth.reiniciarLogin(AVISO_RESTABLECIDA);
+      // El servidor ya revocó todas las sesiones: solo se limpia lo local (sin /auth/logout).
+      this.auth.sesionRevocadaPorServidor(AVISO_RESTABLECIDA);
     } catch (e) {
       this.mostrarError(e);
     } finally {

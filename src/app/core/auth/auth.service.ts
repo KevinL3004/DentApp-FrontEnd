@@ -257,6 +257,15 @@ export class AuthService {
     void this.router.navigate(['/iniciar-sesion']);
   }
 
+  /**
+   * El servidor ya revocó todas las sesiones (cambio de contraseña por enlace): se limpia lo local y se va al login con el aviso,
+   * sin llamar a `/auth/logout` (no hay nada que revocar y un fallo mostraría «reintentar» sin sentido).
+   */
+  sesionRevocadaPorServidor(aviso: string): void {
+    if (this._usuario() || this._mfa()) this.salir(aviso, 'logout');
+    else this.reiniciarLogin(aviso);
+  }
+
   // ---------- Usuario ----------
 
   async recargarUsuario(): Promise<void> {

@@ -14,7 +14,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
     <mat-checkbox [checked]="marcada()" (change)="marcada.set($event.checked)" aria-describedby="recordar-ayuda">
       Confiar en este dispositivo durante 90 días
     </mat-checkbox>
-    <p id="recordar-ayuda" class="ayuda">No la marques en computadoras compartidas.</p>
+    <p id="recordar-ayuda" class="ayuda">No la marques en computadoras compartidas. Puedes quitarlo en Mis sesiones.</p>
   `,
 })
 export class RecordarDispositivo {

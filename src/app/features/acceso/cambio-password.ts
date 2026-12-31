@@ -45,7 +45,6 @@ const MINIMO = 12;
             tipo="password"
             autocomplete="new-password"
             [maxlength]="128"
-            ayuda="Mínimo 12 caracteres. Una frase larga es mejor: por ejemplo, cuatro palabras que solo tú conozcas. No uses tu nombre ni tu correo."
             [soloLectura]="enCurso()"
             [control]="form.controls.nueva"
             [errores]="{
@@ -55,7 +54,10 @@ const MINIMO = 12;
               igual: obligatorio ? 'La contraseña nueva debe ser distinta de la temporal.' : 'La contraseña nueva debe ser distinta de la actual.'
             }"
           />
-          <p class="texto-suave">Longitud: {{ longitud() }} de {{ minimo }} como mínimo.</p>
+          <p class="texto-suave">
+            Mínimo 12 caracteres. Una frase larga es mejor: por ejemplo, cuatro palabras que solo tú conozcas. No uses tu nombre ni tu correo.
+            Longitud: {{ longitud() }} de {{ minimo }} como mínimo.
+          </p>
           <p class="sr-only" aria-live="polite">{{ cumple() ? 'La longitud es suficiente.' : '' }}</p>
           <dentapp-campo
             etiqueta="Repite la contraseña nueva"

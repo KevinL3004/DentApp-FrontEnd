@@ -69,6 +69,26 @@ describe('AuthService', () => {
     expect(document.cookie).not.toContain('dentapp_dc');
   });
 
+  it('sesionRevocadaPorServidor: con sesión abierta limpia lo local y va al login con el aviso, sin llamar a /auth/logout', async () => {
+    const l = auth.login('a@b.co', 'x');
+    http.expectOne(`${API}/auth/login`).flush({ siguientePaso: 'COMPLETADO', ...sesion('AT-R') });
+    await l;
+    expect(auth.autenticado()).toBe(true);
+    auth.sesionRevocadaPorServidor('Contraseña actualizada.');
+    expect(auth.autenticado()).toBe(false);
+    expect(auth.accessToken()).toBeNull();
+    expect(auth.aviso()).toBe('Contraseña actualizada.');
+    expect(auth.salidaPendiente()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/iniciar-sesion']);
+    http.expectNone(`${API}/auth/logout`); // y http.verify() en afterEach confirma que no hubo ninguna petición
+  });
+
+  it('sesionRevocadaPorServidor: sin sesión solo reinicia el login con el aviso', () => {
+    auth.sesionRevocadaPorServidor('Contraseña actualizada.');
+    expect(auth.aviso()).toBe('Contraseña actualizada.');
+    expect(navigate).toHaveBeenCalledWith(['/iniciar-sesion']);
+  });
+
   it('verificarMfa: manda recordarDispositivo (true y false) con credenciales', async () => {
     for (const recordar of [true, false]) {
       const l = auth.login('a@b.co', 'x');

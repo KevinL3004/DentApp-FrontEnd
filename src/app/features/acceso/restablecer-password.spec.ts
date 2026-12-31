@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '../../core/auth/auth.service';
 import { RecuperacionService } from '../../core/auth/recuperacion.service';
 import { AVISO_RESTABLECIDA, RestablecerPassword, tomarTokenDeLaUrl } from './restablecer-password';
@@ -26,7 +27,7 @@ describe('tomarTokenDeLaUrl', () => {
 
 describe('RestablecerPassword', () => {
   const recuperacion = { restablecer: vi.fn() };
-  const auth = { reiniciarLogin: vi.fn(), cerrarSesion: vi.fn(), autenticado: vi.fn(() => false) };
+  const auth = { sesionRevocadaPorServidor: vi.fn() };
 
   function crear(hash: string) {
     history.replaceState(null, '', `/restablecer-password${hash}`);
@@ -41,9 +42,7 @@ describe('RestablecerPassword', () => {
   afterEach(() => {
     document.querySelectorAll('dentapp-restablecer-password').forEach((n) => n.remove());
     recuperacion.restablecer.mockReset();
-    auth.reiniciarLogin.mockClear();
-    auth.cerrarSesion.mockClear();
-    auth.autenticado.mockReturnValue(false);
+    auth.sesionRevocadaPorServidor.mockClear();
     history.replaceState(null, '', '/');
   });
   const el = (f: { nativeElement: HTMLElement }) => f.nativeElement;
@@ -91,18 +90,8 @@ describe('RestablecerPassword', () => {
     const f = crear(`#t=${TOKEN}`);
     await enviar(f, FRASE, FRASE);
     expect(recuperacion.restablecer).toHaveBeenCalledWith(TOKEN, FRASE);
-    expect(auth.reiniciarLogin).toHaveBeenCalledWith(AVISO_RESTABLECIDA);
+    expect(auth.sesionRevocadaPorServidor).toHaveBeenCalledWith(AVISO_RESTABLECIDA);
     expect(AVISO_RESTABLECIDA).toContain('Cerramos tus sesiones');
-    expect(auth.cerrarSesion).not.toHaveBeenCalled();
-  });
-
-  it('si la persona tenía sesión abierta, la cierra en lugar de reiniciar el login', async () => {
-    recuperacion.restablecer.mockResolvedValue(undefined);
-    auth.autenticado.mockReturnValue(true);
-    const f = crear(`#t=${TOKEN}`);
-    await enviar(f, FRASE, FRASE);
-    expect(auth.cerrarSesion).toHaveBeenCalled();
-    expect(auth.reiniciarLogin).not.toHaveBeenCalled();
   });
 
   it('400 ENLACE_INVALIDO: pasa al estado de enlace inválido con botón para pedir otro', async () => {
@@ -112,7 +101,7 @@ describe('RestablecerPassword', () => {
     expect(el(f).textContent).toContain('El enlace ya no es válido');
     expect(el(f).querySelector('form')).toBeNull();
     expect(el(f).querySelector('a[href="/recuperar-password"]')).not.toBeNull();
-    expect(auth.reiniciarLogin).not.toHaveBeenCalled();
+    expect(auth.sesionRevocadaPorServidor).not.toHaveBeenCalled();
   });
 
   it.each(['PASSWORD_DEBIL', 'PASSWORD_COMUN', 'PASSWORD_IGUAL'])('400 %s: error en el campo, conserva lo escrito y reintenta con el mismo token', async (codigo) => {
@@ -126,5 +115,32 @@ describe('RestablecerPassword', () => {
     recuperacion.restablecer.mockResolvedValueOnce(undefined);
     await enviar(f, FRASE + ' mejor', FRASE + ' mejor');
     expect(recuperacion.restablecer).toHaveBeenLastCalledWith(TOKEN, FRASE + ' mejor');
+  });
+});
+
+describe('RestablecerPassword: el token tampoco queda en el Router', () => {
+  afterEach(() => history.replaceState(null, '', '/'));
+
+  it('tras abrir /restablecer-password#t=… la URL del Router y la del navegador ya no llevan el token', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'restablecer-password', component: RestablecerPassword }]),
+        { provide: RecuperacionService, useValue: { restablecer: vi.fn() } },
+        { provide: AuthService, useValue: { sesionRevocadaPorServidor: vi.fn() } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create();
+    const f = await harness.navigateByUrl(`/restablecer-password#t=${TOKEN}`, RestablecerPassword);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(router.url).toBe('/restablecer-password');
+    expect(router.url).not.toContain('t=');
+    expect(location.hash).toBe('');
+    expect(f).toBeInstanceOf(RestablecerPassword);
+    // El formulario sigue disponible: el token ya se había leído.
+    const host = harness.fixture.nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('El enlace ya no es válido');
+    expect(host.querySelector('form')).not.toBeNull();
   });
 });
